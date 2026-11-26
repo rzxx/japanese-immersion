@@ -3,12 +3,25 @@
     <string name="app_name">日本語にひたる</string>
     <string name="daily_reading">今日の読みもの</string>
     <string name="daily_kanji">今日の漢字</string>
+    <string name="kanji_action">漢字</string>
     <string name="back">戻る</string>
+    <string name="settings">設定</string>
+    <string name="daily_reminder">毎日の通知</string>
+    <string name="reminder_time">通知時刻</string>
+    <string name="save">保存</string>
+    <string name="cancel">キャンセル</string>
+    <string name="reminder_body">今日も日本語を少し読みましょう。</string>
+    <string name="test_reminder">テスト通知</string>
+    <string name="notification_settings">通知の許可を確認</string>
     <string name="connections">つながり</string>
     <string name="connection_symbol">↔</string>
+    <string name="close_clue">閉じる</string>
+    <string name="close_symbol">×</string>
     <string name="sentence">この文</string>
     <string name="reveal_translation">英訳を表示</string>
     <string name="translation">英訳</string>
     <string name="kanji_example">%1$s（%2$s）</string>
     <string name="reading_error">読みものを開けませんでした。</string>
+    <string name="retry">もう一度</string>
+    <string name="lookup_word">「%1$s」を調べる</string>
 </resources>

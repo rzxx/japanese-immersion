@@ -32,19 +32,11 @@ internal class EditionStore(context: Context) : SQLiteOpenHelper(context, "editi
         return local ?: bundled.first.also { save(it, bundled.second) }
     }
 
-    fun forDate(date: String?): Edition = date?.let { find("date = ?", it) } ?: bundled()
-
     private fun find(selection: String, date: String): Edition? =
         readableDatabase.query("editions", arrayOf("document"), selection, arrayOf(date),
             null, null, "date DESC", "1").use { cursor ->
             if (cursor.moveToFirst()) Edition.read(cursor.getString(0)) else null
         }
-
-    private fun bundled(): Edition {
-        val (edition, document) = bundledDocument()
-        save(edition, document)
-        return edition
-    }
 
     private fun bundledDocument(): Pair<Edition, String> {
         val document = assets.open("sample.json").bufferedReader().use { it.readText() }

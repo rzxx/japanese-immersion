@@ -16,6 +16,6 @@
     <color name="connection_blue">#304862</color>
     <color name="connection_purple">#4C3A57</color>
     <color name="connection_rose">#563846</color>
-    <color name="popup_surface">#242E26</color>
-    <color name="popup_border">#425447</color>
+    <color name="clue_surface">#242E26</color>
+    <color name="surface_border">#425447</color>
 </resources>
