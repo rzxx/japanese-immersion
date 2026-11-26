@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">日本語にひたる</string>
+    <string name="daily_reading">今日の読みもの</string>
+    <string name="daily_kanji">今日の漢字</string>
+    <string name="back">戻る</string>
+    <string name="connections">つながり</string>
+    <string name="connection_symbol">↔</string>
+    <string name="sentence">この文</string>
+    <string name="reveal_translation">英訳を表示</string>
+    <string name="translation">英訳</string>
+    <string name="kanji_example">%1$s（%2$s）</string>
+    <string name="reading_error">読みものを開けませんでした。</string>
+</resources>

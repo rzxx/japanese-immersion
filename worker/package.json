@@ -1,0 +1,20 @@
+{
+  "name": "japanese-immersion-worker",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "wrangler dev --ip 127.0.0.1",
+    "db:migrate:local": "wrangler d1 migrations apply editions --local",
+    "db:seed:local": "node scripts/seed-local.mjs",
+    "validate:content": "node scripts/validate-content.mjs",
+    "check": "pnpm validate:content && node --test scripts/validate-content.test.mjs && wrangler types && tsc --noEmit && oxlint src scripts && oxfmt --check src scripts",
+    "format": "oxfmt src scripts"
+  },
+  "devDependencies": {
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "5.9.3",
+    "wrangler": "4.168.0"
+  }
+}
