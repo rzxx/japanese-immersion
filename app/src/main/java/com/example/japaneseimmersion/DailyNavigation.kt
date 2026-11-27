@@ -1,17 +1,14 @@
 package com.example.japaneseimmersion
 
-import android.content.Context
-import android.util.TypedValue
-import android.view.animation.AnimationSet
-import android.view.animation.AnimationUtils
-import android.view.animation.TranslateAnimation
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -51,13 +48,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.res.use
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import java.time.LocalDate
@@ -97,19 +92,16 @@ internal fun DailyNavigation(
     val articleScroll by rememberUpdatedState(key(edition?.date, edition?.revision) { rememberScrollState() })
     val pastScroll by rememberUpdatedState(key(past?.date, past?.revision) { rememberScrollState() })
     val archiveScroll = rememberLazyListState()
-    val context = LocalContext.current
-    val openMotion = remember(context) {
-        context.activityMotion(android.R.attr.activityOpenEnterAnimation, android.R.attr.activityOpenExitAnimation)
-    }
-    val closeMotion = remember(context) {
-        context.activityMotion(android.R.attr.activityCloseEnterAnimation, android.R.attr.activityCloseExitAnimation)
-    }
     NavDisplay(
         backStack = destinations,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         onBack = onBack,
-        transitionSpec = { readerFade(openMotion) },
-        popTransitionSpec = { readerFade(closeMotion) },
+        transitionSpec = { readerFadeThrough() },
+        popTransitionSpec = { readerFadeThrough() },
+        predictivePopTransitionSpec = {
+            // The previous screen is already underneath during the gesture.
+            EnterTransition.None togetherWith fadeOut(tween(SCREEN_FADE_MILLIS, easing = LinearEasing))
+        },
         entryProvider = { destination ->
             NavEntry(destination) {
                 when (destination) {
@@ -183,34 +175,17 @@ internal fun DailyNavigation(
     )
 }
 
-private fun readerFade(motion: ActivityMotion): ContentTransform {
-    val fade = tween<Float>(motion.durationMillis, easing = motion.easing)
-    return fadeIn(fade) togetherWith fadeOut(fade)
-}
+private const val SCREEN_FADE_MILLIS = 300
+private const val FADE_OUT_MILLIS = 105
 
-private data class ActivityMotion(val durationMillis: Int, val easing: Easing)
-
-// Settings uses the same Activity theme and inherits its window animations from Android.
-private fun Context.activityMotion(enter: Int, exit: Int): ActivityMotion {
-    val fallback = ActivityMotion(300, FastOutSlowInEasing)
-    val style = TypedValue()
-    if (!theme.resolveAttribute(android.R.attr.windowAnimationStyle, style, true) || style.resourceId == 0) {
-        return fallback
-    }
-    val animations = obtainStyledAttributes(style.resourceId, intArrayOf(enter, exit)).use { attributes ->
-        (0 until attributes.length()).mapNotNull { index ->
-            val id = attributes.getResourceId(index, 0)
-            if (id == 0) null else runCatching { AnimationUtils.loadAnimation(this, id) }.getOrNull()
-        }
-    }
-    val duration = animations.maxOfOrNull { it.computeDurationHint() }?.toInt()?.takeIf { it > 0 }
-        ?: return fallback
-    val translation = animations.asSequence()
-        .flatMap { if (it is AnimationSet) it.animations.asSequence() else sequenceOf(it) }
-        .filterIsInstance<TranslateAnimation>()
-        .firstOrNull()
-    val easing = translation?.interpolator?.let { Easing(it::getInterpolation) } ?: fallback.easing
-    return ActivityMotion(duration, easing)
+private fun readerFadeThrough(): ContentTransform {
+    val enter = fadeIn(tween(
+        durationMillis = SCREEN_FADE_MILLIS - FADE_OUT_MILLIS,
+        delayMillis = FADE_OUT_MILLIS,
+        easing = LinearOutSlowInEasing,
+    ))
+    val exit = fadeOut(tween(FADE_OUT_MILLIS, easing = LinearEasing))
+    return enter togetherWith exit
 }
 
 @Composable
