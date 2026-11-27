@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,11 +22,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
@@ -39,6 +40,7 @@ internal data class Clue(
     val action: (() -> Unit)? = null,
     val actionLabel: Int? = null,
     val choices: List<ClueChoice> = emptyList(),
+    val reading: String = "",
 )
 
 internal data class ClueChoice(val word: String, val color: Color, val select: () -> Unit)
@@ -51,7 +53,10 @@ internal fun describeClue(
     onHelp: (ReadingHelp?) -> Unit,
 ): Clue {
     val position = help.position
-    val selected = SpanStyle(background = colorResource(R.color.selection), textDecoration = TextDecoration.Underline)
+    val selected = SpanStyle(
+        background = MaterialTheme.colorScheme.primaryContainer,
+        textDecoration = TextDecoration.Underline,
+    )
     val colors = listOf(
         colorResource(R.color.connection_gold), colorResource(R.color.connection_blue),
         colorResource(R.color.connection_purple), colorResource(R.color.connection_rose),
@@ -69,8 +74,8 @@ internal fun describeClue(
                 )
             }
             Clue(
-                title = if (lookup.reading.isEmpty()) part.text
-                else stringResource(R.string.kanji_example, part.text, lookup.reading),
+                title = part.text,
+                reading = lookup.reading,
                 highlights = mapOf(position.part to selected),
                 body = AnnotatedString(lookup.meaning),
                 action = next?.let { { onHelp(it) } },
@@ -108,7 +113,11 @@ internal fun describeClue(
             Clue(stringResource(R.string.connections), highlights + (position.part to selected), body)
         }
         is ReadingHelp.Translation -> Clue(
-            title = stringResource(if (help.revealed) R.string.translation else R.string.sentence),
+            title = stringResource(when {
+                help.revealed -> R.string.translation
+                position.sentence == null -> R.string.this_title
+                else -> R.string.sentence
+            }),
             highlights = sentence.parts.indices.associateWith { SpanStyle(background = selected.background) },
             body = if (help.revealed) AnnotatedString(sentence.translation) else null,
             action = if (help.revealed) null else { { onHelp(help.copy(revealed = true)) } },
@@ -118,54 +127,65 @@ internal fun describeClue(
 }
 
 @Composable
-internal fun ClueContent(clue: Clue, help: ReadingHelp, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val close = stringResource(R.string.close_clue)
-    val connections = stringResource(R.string.connections)
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.reader_margin)),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                clue.title, Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge.copy(localeList = LocaleList("ja-JP")),
-            )
-            if (clue.action != null && clue.actionLabel == null) {
-                IconButton(onClick = clue.action, modifier = Modifier.semantics { contentDescription = connections }) {
-                    Text(stringResource(R.string.connection_symbol), style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = close }) {
-                Text(stringResource(R.string.close_symbol), style = MaterialTheme.typography.titleLarge)
-            }
-        }
-        key(help) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+internal fun ClueContent(clue: Clue, help: ReadingHelp) {
+    val japanese = LocaleList("ja-JP")
+    key(help) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = dimensionResource(R.dimen.reader_margin)).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                if (clue.body != null && clue.body.isNotEmpty()) {
+                Column(Modifier.weight(1f).padding(top = 2.dp)) {
+                    if (clue.reading.isNotEmpty()) {
+                        Text(
+                            clue.reading,
+                            style = MaterialTheme.typography.labelLarge.copy(localeList = japanese),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        clue.body,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 18.sp, lineHeight = 26.sp, localeList = LocaleList("en"),
+                        clue.title,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Medium, localeList = japanese,
                         ),
                     )
                 }
-                if (clue.choices.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (choice in clue.choices) {
-                            TextButton(
-                                onClick = choice.select,
-                                colors = ButtonDefaults.textButtonColors(
-                                    containerColor = choice.color, contentColor = MaterialTheme.colorScheme.onSurface,
-                                ),
-                            ) { Text(choice.word) }
-                        }
+                if (clue.action != null && clue.actionLabel == null) {
+                    FilledTonalIconButton(onClick = clue.action) {
+                        Icon(
+                            painterResource(R.drawable.ic_connection),
+                            contentDescription = stringResource(R.string.connections),
+                        )
                     }
                 }
-                if (clue.action != null && clue.actionLabel != null) {
-                    TextButton(onClick = clue.action) { Text(stringResource(clue.actionLabel)) }
+            }
+            if (clue.body != null && clue.body.isNotEmpty()) {
+                Text(
+                    clue.body,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 18.sp, lineHeight = 26.sp, localeList = LocaleList("en"),
+                    ),
+                )
+            }
+            if (clue.choices.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (choice in clue.choices) {
+                        TextButton(
+                            onClick = choice.select,
+                            colors = ButtonDefaults.textButtonColors(
+                                containerColor = choice.color, contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) { Text(choice.word) }
+                    }
                 }
+            }
+            if (clue.action != null && clue.actionLabel != null) {
+                TextButton(onClick = clue.action) { Text(stringResource(clue.actionLabel)) }
             }
         }
     }

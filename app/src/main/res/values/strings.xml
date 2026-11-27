@@ -14,10 +14,8 @@
     <string name="test_reminder">テスト通知</string>
     <string name="notification_settings">通知の許可を確認</string>
     <string name="connections">つながり</string>
-    <string name="connection_symbol">↔</string>
-    <string name="close_clue">閉じる</string>
-    <string name="close_symbol">×</string>
     <string name="sentence">この文</string>
+    <string name="this_title">この見出し</string>
     <string name="reveal_translation">英訳を表示</string>
     <string name="translation">英訳</string>
     <string name="kanji_example">%1$s（%2$s）</string>

@@ -64,6 +64,15 @@ test("keeps kana-only words tappable", () => {
   assert.throws(() => validateEdition(edition, "sample"), /first-tap dictionary meaning/);
 });
 
+test("applies the same lookup and spoiler rules to the optional title", () => {
+  const edition = structuredClone(sample);
+  const title = edition.title;
+  title.parts[1].lookup.meaning = title.translation;
+  assert.throws(() => validateEdition(edition, "sample"), /title.*full English sentence/);
+  delete edition.title;
+  assert.doesNotThrow(() => validateEdition(edition, "sample"));
+});
+
 test("a single-word sentence can have its ordinary dictionary meaning", () => {
   const edition = structuredClone(sample);
   edition.sentences = [

@@ -30,6 +30,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -67,18 +68,23 @@ internal fun DailyNavigation(
         entryProvider = { destination ->
             NavEntry(destination) {
                 when (destination) {
-                    DailyDestination.READING -> ImmersionScreen(
-                        title = R.string.daily_reading,
-                        actions = {
+                    DailyDestination.READING -> {
+                        val actions: @Composable RowScope.() -> Unit = {
                             TextButton(onClick = onKanji) { Text(stringResource(R.string.kanji_action)) }
                             IconButton(onClick = onSettings) {
                                 Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
                             }
-                        },
-                    ) {
+                        }
                         val reading = currentEdition
-                        if (reading == null) EditionStatus(loadFailed, onRetry)
-                        else ReadingContent(reading, articleScroll, currentHelp, onHelp)
+                        if (reading == null) {
+                            ImmersionScreen(title = R.string.daily_reading, actions = actions) {
+                                EditionStatus(loadFailed, onRetry)
+                            }
+                        } else {
+                            key(reading.date, reading.revision) {
+                                ReadingScreen(reading, articleScroll, currentHelp, onHelp, actions)
+                            }
+                        }
                     }
                     DailyDestination.KANJI -> ImmersionScreen(title = R.string.daily_kanji, onBack = onBack) {
                         val kanji = currentEdition?.kanji
@@ -109,13 +115,14 @@ internal fun ImmersionScreen(
     title: Int,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    titleContent: @Composable () -> Unit = { Text(stringResource(title)) },
     content: @Composable () -> Unit,
 ) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(title)) },
+                title = titleContent,
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
@@ -124,7 +131,7 @@ internal fun ImmersionScreen(
                     }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
     ) { insets ->
@@ -163,24 +170,37 @@ private fun KanjiContent(kanji: Kanji) {
 
 @Composable
 internal fun ImmersionTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
+    val dark = isSystemInDarkTheme()
+    val scheme = if (dark) darkColorScheme() else lightColorScheme()
     val paper = colorResource(R.color.paper)
     val ink = colorResource(R.color.ink)
     val muted = colorResource(R.color.muted_ink)
     val accent = colorResource(R.color.accent)
     val tinted = colorResource(R.color.clue_surface)
+    val strongerSurface = lerp(tinted, ink, if (dark) 0.10f else 0.06f)
+    val buttonSurface = lerp(tinted, muted, if (dark) 0.19f else 0.12f)
     MaterialTheme(
         colorScheme = scheme.copy(
             primary = accent,
             onPrimary = paper,
             primaryContainer = colorResource(R.color.selection),
             onPrimaryContainer = ink,
+            secondary = muted,
+            onSecondary = paper,
+            secondaryContainer = buttonSurface,
+            onSecondaryContainer = ink,
             background = paper,
             onBackground = ink,
             surface = paper,
             onSurface = ink,
+            surfaceVariant = strongerSurface,
             onSurfaceVariant = muted,
+            surfaceTint = accent,
+            surfaceContainerLowest = if (dark) lerp(paper, scheme.surfaceContainerLowest, 0.26f) else paper,
+            surfaceContainerLow = lerp(paper, tinted, 0.35f),
+            surfaceContainer = lerp(paper, tinted, 0.65f),
             surfaceContainerHigh = tinted,
+            surfaceContainerHighest = strongerSurface,
             outline = muted,
             outlineVariant = colorResource(R.color.surface_border),
         ),

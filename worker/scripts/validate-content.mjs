@@ -111,53 +111,44 @@ export function validateEdition(edition, path) {
     "expected at least one sentence",
   );
 
+  if (edition.title !== undefined) validatePassage(edition.title, `${path}, title`);
   for (const [index, sentence] of edition.sentences.entries()) {
-    const at = `${path}, sentence ${index + 1}`;
-    expect(hasText(sentence?.translation), at, "expected a separate sentence translation");
-    const parts = sentence.parts;
+    validatePassage(sentence, `${path}, sentence ${index + 1}`);
+  }
+}
+
+function validatePassage(sentence, at) {
+  expect(hasText(sentence?.translation), at, "expected a separate sentence translation");
+  const parts = sentence.parts;
+  expect(Array.isArray(parts) && parts.length > 0, at, "expected Japanese parts in reading order");
+  const wordCount = parts.filter((part) => word.test(part?.text ?? "")).length;
+  for (const [offset, part] of parts.entries()) {
+    const partPath = `${at}, part ${offset + 1}`;
     expect(
-      Array.isArray(parts) && parts.length > 0,
-      at,
-      "expected Japanese parts in reading order",
+      typeof part?.text === "string" && part.text.length > 0,
+      partPath,
+      "expected Japanese text",
     );
-    const wordCount = parts.filter((part) => word.test(part?.text ?? "")).length;
-    for (const [offset, part] of parts.entries()) {
-      const partPath = `${at}, part ${offset + 1}`;
+    expect(!("clues" in part), partPath, "use a dictionary lookup and sentence-level connections");
+    if (word.test(part.text) || part.lookup !== undefined) {
+      expect(hasText(part.lookup?.meaning), partPath, "expected a first-tap dictionary meaning");
       expect(
-        typeof part?.text === "string" && part.text.length > 0,
+        part.lookup.reading === undefined || hasText(part.lookup.reading),
         partPath,
-        "expected Japanese text",
+        "invalid reading",
       );
       expect(
-        !("clues" in part),
+        wordCount <= 1 ||
+          !revealsTranslation(normalized(part.lookup.meaning), sentence.translation),
         partPath,
-        "use a dictionary lookup and sentence-level connections",
-      );
-      if (word.test(part.text) || part.lookup !== undefined) {
-        expect(hasText(part.lookup?.meaning), partPath, "expected a first-tap dictionary meaning");
-        expect(
-          part.lookup.reading === undefined || hasText(part.lookup.reading),
-          partPath,
-          "invalid reading",
-        );
-        expect(
-          wordCount <= 1 ||
-            !revealsTranslation(normalized(part.lookup.meaning), sentence.translation),
-          partPath,
-          "the full English sentence belongs in translation",
-        );
-      }
-    }
-    const connections = sentence.connections ?? [];
-    expect(Array.isArray(connections), at, "expected a list of connections");
-    for (const [offset, connection] of connections.entries()) {
-      validateConnection(
-        connection,
-        parts,
-        sentence.translation,
-        `${at}, connection ${offset + 1}`,
+        "the full English sentence belongs in translation",
       );
     }
+  }
+  const connections = sentence.connections ?? [];
+  expect(Array.isArray(connections), at, "expected a list of connections");
+  for (const [offset, connection] of connections.entries()) {
+    validateConnection(connection, parts, sentence.translation, `${at}, connection ${offset + 1}`);
   }
 }
 

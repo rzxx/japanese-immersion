@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,15 +25,19 @@ import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.dimensionResource
@@ -43,14 +48,19 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
-internal data class ReadingPosition(val sentence: Int, val part: Int)
+// A null sentence index refers to the edition title.
+internal data class ReadingPosition(val sentence: Int?, val part: Int)
 
 internal sealed interface ReadingHelp {
     val position: ReadingPosition
@@ -66,16 +76,17 @@ internal sealed interface ReadingHelp {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReadingContent(
+internal fun ReadingScreen(
     edition: Edition,
     scroll: ScrollState,
     help: ReadingHelp?,
     onHelp: (ReadingHelp?) -> Unit,
+    actions: @Composable RowScope.() -> Unit,
 ) {
     val tapWord: (ReadingPosition) -> Unit = { position ->
         val pending = help as? ReadingHelp.Choose
         if (pending != null && pending.position.sentence == position.sentence && position.part in pending.partners) {
-            val matching = edition.sentences[position.sentence].connections.filter {
+            val matching = edition.passageAt(position).connections.filter {
                 pending.position.part in it.entries && position.part in it.entries
             }
             onHelp(ReadingHelp.Relationship(pending.position, matching))
@@ -84,62 +95,111 @@ internal fun ReadingContent(
         }
     }
     val longPress: (ReadingPosition) -> Unit = { onHelp(ReadingHelp.Translation(it)) }
-    val width = dimensionResource(R.dimen.reader_max_width)
-    if (help == null) {
-        Article(edition, scroll, null, emptyMap(), false, tapWord, longPress, Modifier.fillMaxSize())
-        return
+    val dismiss = { onHelp(null) }
+    val sheet = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
+    )
+    val latestHelp by rememberUpdatedState(help)
+    val onDismiss by rememberUpdatedState(dismiss)
+    // Keep the last clue composed until the sheet has finished sliding out.
+    var previousHelp by remember { mutableStateOf<ReadingHelp?>(null) }
+    if (help != null) SideEffect { previousHelp = help }
+    val visibleHelp = help ?: previousHelp
+    val clue = visibleHelp?.let { describeClue(edition.passageAt(it.position), it, tapWord, onHelp) }
+    val highlights = if (help == null) emptyMap() else checkNotNull(clue).highlights
+    LaunchedEffect(sheet, help != null) {
+        snapshotFlow { sheet.hasPartiallyExpandedState }.first { it }
+        if (help != null) {
+            if (sheet.currentValue == SheetValue.Expanded) sheet.expand() else sheet.partialExpand()
+        } else if (previousHelp != null || sheet.currentValue != SheetValue.Hidden) {
+            sheet.hide()
+            previousHelp = null
+        }
+    }
+    LaunchedEffect(sheet) {
+        snapshotFlow { sheet.currentValue }.drop(1).collect { value ->
+            if (value == SheetValue.Hidden && latestHelp != null) onDismiss()
+        }
     }
 
-    val sentence = edition.sentences[help.position.sentence]
-    val clue = describeClue(sentence, help, tapWord, onHelp)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val peekHeight = maxOf(maxHeight * 0.40f, minOf(136.dp, maxHeight * 0.55f))
-        val sheetHeight = maxHeight * 0.68f
-        val sheet = rememberBottomSheetState(
-            initialValue = SheetValue.PartiallyExpanded,
-            enabledValues = setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded),
-        )
-        BottomSheetScaffold(
-            scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheet),
-            sheetPeekHeight = peekHeight,
-            sheetMaxWidth = width,
-            sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            sheetContentColor = MaterialTheme.colorScheme.onSurface,
-            sheetShadowElevation = 0.dp,
-            sheetDragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) },
-            sheetContent = {
-                ClueContent(
-                    clue, help, onClose = { onHelp(null) },
-                    modifier = Modifier.height((sheetHeight - 48.dp).coerceAtLeast(0.dp)),
+    val onBlankTap = dismiss.takeIf { help != null }
+    ImmersionScreen(
+        title = R.string.daily_reading,
+        actions = actions,
+        titleContent = {
+            val title = edition.title
+            if (title == null) {
+                Text(stringResource(R.string.daily_reading))
+            } else {
+                val active = help?.position?.takeIf { it.sentence == null }
+                Passage(
+                    sentence = title,
+                    highlights = if (active == null) emptyMap() else highlights,
+                    onWord = { tapWord(ReadingPosition(null, it)) },
+                    onSentence = { longPress(ReadingPosition(null, it)) },
+                    onBlankTap = onBlankTap,
+                    style = MaterialTheme.typography.titleLarge.copy(localeList = LocaleList("ja-JP")),
+                    maxLines = 2,
                 )
-            },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) {
-            Article(
-                edition, scroll, help.position, clue.highlights, sheet.currentValue == SheetValue.Expanded,
-                tapWord, longPress,
-                Modifier.fillMaxWidth().layout { measurable, constraints ->
-                    // The standard sheet overlays its body. Clip the article viewport at the sheet's live top edge.
-                    val fallback = constraints.maxHeight - peekHeight.roundToPx()
-                    val top = runCatching { sheet.requireOffset().roundToInt() }.getOrDefault(fallback)
-                        .coerceIn(0, constraints.maxHeight)
-                    val reader = measurable.measure(constraints.copy(minHeight = top, maxHeight = top))
-                    layout(reader.width, reader.height) { reader.placeRelative(0, 0) }
+            }
+        },
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+            val peekHeight = maxOf(maxHeight * 0.40f, minOf(152.dp, maxHeight * 0.55f))
+            val contentHeight = (maxHeight * 0.68f - 48.dp).coerceAtLeast(0.dp)
+            BottomSheetScaffold(
+                scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheet),
+                sheetPeekHeight = peekHeight,
+                sheetMaxWidth = dimensionResource(R.dimen.reader_max_width),
+                sheetContainerColor = if (visibleHelp == null) Color.Transparent
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                sheetContentColor = MaterialTheme.colorScheme.onSurface,
+                sheetDragHandle = if (visibleHelp == null) null else { { BottomSheetDefaults.DragHandle() } },
+                sheetContent = {
+                    Box(Modifier.fillMaxWidth().height(contentHeight)) {
+                        if (visibleHelp != null && clue != null) ClueContent(clue, visibleHelp)
+                    }
                 },
-            )
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                val blankTap by rememberUpdatedState(onBlankTap)
+                Box(Modifier.fillMaxSize().pointerInput(help != null) {
+                    if (blankTap != null) detectTapGestures(onTap = { blankTap?.invoke() })
+                }) {
+                    Article(
+                        edition, scroll, help?.position, highlights, sheet.currentValue,
+                        tapWord, longPress, onBlankTap,
+                        Modifier.fillMaxWidth().layout { measurable, constraints ->
+                            // The standard sheet overlays its body. Clip the article at the live sheet edge.
+                            val top = if (visibleHelp == null) constraints.maxHeight else {
+                                runCatching { sheet.requireOffset().roundToInt() }
+                                    .getOrDefault(constraints.maxHeight).coerceIn(0, constraints.maxHeight)
+                            }
+                            val reader = measurable.measure(constraints.copy(minHeight = top, maxHeight = top))
+                            layout(reader.width, reader.height) { reader.placeRelative(0, 0) }
+                        },
+                    )
+                }
+            }
         }
     }
 }
 
+private fun Edition.passageAt(position: ReadingPosition): Sentence =
+    position.sentence?.let(sentences::get) ?: checkNotNull(title)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Article(
     edition: Edition,
     scroll: ScrollState,
     selection: ReadingPosition?,
     highlights: Map<Int, SpanStyle>,
-    sheetExpanded: Boolean,
+    sheetPosition: SheetValue,
     onWord: (ReadingPosition) -> Unit,
     onSentence: (ReadingPosition) -> Unit,
+    onBlankTap: (() -> Unit)?,
     modifier: Modifier,
 ) {
     Box(modifier, contentAlignment = Alignment.TopCenter) {
@@ -159,23 +219,31 @@ private fun Article(
                     sentence = sentence,
                     anchor = active?.part,
                     highlights = if (active == null) emptyMap() else highlights,
-                    sheetExpanded = sheetExpanded,
+                    sheetPosition = sheetPosition,
                     onWord = { onWord(ReadingPosition(index, it)) },
                     onSentence = { onSentence(ReadingPosition(index, it)) },
+                    onBlankTap = onBlankTap,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 21.sp, lineHeight = 32.sp, localeList = LocaleList("ja-JP"),
+                    ),
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Passage(
     sentence: Sentence,
-    anchor: Int?,
     highlights: Map<Int, SpanStyle>,
-    sheetExpanded: Boolean,
     onWord: (Int) -> Unit,
     onSentence: (Int) -> Unit,
+    onBlankTap: (() -> Unit)?,
+    style: TextStyle,
+    anchor: Int? = null,
+    sheetPosition: SheetValue? = null,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     val offsets = remember(sentence) {
         sentence.parts.runningFold(0) { offset, part -> offset + part.text.length }
@@ -193,6 +261,7 @@ private fun Passage(
     val requester = remember { BringIntoViewRequester() }
     val tap by rememberUpdatedState(onWord)
     val hold by rememberUpdatedState(onSentence)
+    val blankTap by rememberUpdatedState(onBlankTap)
     val translationLabel = stringResource(R.string.translation)
     // The Android Compose accessibility bridge has 32 custom action IDs per node.
     val actions = sentence.parts.mapIndexedNotNull { index, part ->
@@ -204,14 +273,14 @@ private fun Passage(
         val line = result.getLineForOffset(offsets[checkNotNull(anchor)])
         Rect(0f, result.getLineTop(line), result.size.width.toFloat(), result.getLineBottom(line))
     }
-    LaunchedEffect(bounds, anchor, sheetExpanded) {
+    LaunchedEffect(bounds, anchor, sheetPosition) {
         if (bounds != null) requester.bringIntoView(bounds)
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyLarge.copy(
-            fontSize = 21.sp, lineHeight = 32.sp, localeList = LocaleList("ja-JP"),
-        ),
+        style = style,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
         onTextLayout = { layout = it },
         modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester)
             .pointerInput(sentence) {
@@ -220,7 +289,11 @@ private fun Passage(
                     return sentence.parts.indices.firstOrNull { offset in offsets[it] until offsets[it + 1] }
                 }
                 detectTapGestures(
-                    onTap = { position -> partAt(position)?.let { if (sentence.parts[it].lookup != null) tap(it) } },
+                    onTap = { position ->
+                        val part = partAt(position)
+                        if (part == null) blankTap?.invoke()
+                        else if (sentence.parts[part].lookup != null) tap(part)
+                    },
                     onLongPress = { position -> partAt(position)?.let(hold) },
                 )
             }

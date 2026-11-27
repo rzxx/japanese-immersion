@@ -3,7 +3,6 @@ package com.example.japaneseimmersion
 import android.content.Intent
 import android.content.pm.ShortcutManager
 import android.os.Bundle
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -17,13 +16,8 @@ class ReaderActivity : ImmersionActivity() {
     private var failed by mutableStateOf(false)
     private var help by mutableStateOf<ReadingHelp?>(null)
     private var requestedDay: LocalDate? = null
-    private val backCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = showHelp(null)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        onBackPressedDispatcher.addCallback(this, backCallback)
         if (savedInstanceState?.getBoolean(KANJI_SELECTED) == true &&
             intent.action != ReadingReminders.OPEN_READING) {
             destinations.add(DailyDestination.KANJI)
@@ -35,7 +29,7 @@ class ReaderActivity : ImmersionActivity() {
                     edition = edition,
                     failed = failed,
                     help = help,
-                    onHelp = ::showHelp,
+                    onHelp = { help = it },
                     onRetry = ::refreshEdition,
                     onKanji = ::openKanji,
                     onBack = ::returnToReading,
@@ -63,28 +57,17 @@ class ReaderActivity : ImmersionActivity() {
             }
         }) { next ->
             if (requestedDay != day || edition == next) return@loadEdition
-            showHelp(null)
+            help = null
             edition = next
         }
     }
 
-    private fun showHelp(value: ReadingHelp?) {
-        help = value
-        updateBackCallback()
-    }
-
     private fun openKanji() {
         if (destinations.size == 1) destinations.add(DailyDestination.KANJI)
-        updateBackCallback()
     }
 
     private fun returnToReading() {
         if (destinations.size > 1) destinations.removeAt(destinations.lastIndex)
-        updateBackCallback()
-    }
-
-    private fun updateBackCallback() {
-        backCallback.isEnabled = destinations.last() == DailyDestination.READING && help != null
     }
 
     override fun onNewIntent(intent: Intent) {

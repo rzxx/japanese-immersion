@@ -2,6 +2,8 @@
 
 Each edition is a short Japanese piece plus a daily kanji. A beginner can enter with little vocabulary and work out the piece through word lookups and relationships in the text.
 
+The optional `title` uses the same parts, connections, and translation as a sentence. Keep it short enough for the top bar and leave the piece's payoff in the body.
+
 ## Write the help in this order
 
 1. **Segment the Japanese.** Rejoining the parts must reproduce the piece exactly. Keep the writing of a single word or inflected form together. Split adjacent words and particles, including kana-only words. Read through every tap target once.
