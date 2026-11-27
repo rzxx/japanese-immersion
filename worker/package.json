@@ -8,13 +8,13 @@
     "db:migrate:local": "wrangler d1 migrations apply editions --local",
     "db:seed:local": "node scripts/seed-local.mjs",
     "validate:content": "node scripts/validate-content.mjs",
-    "check": "pnpm validate:content && node --test scripts/validate-content.test.mjs && wrangler types && tsc --noEmit && oxlint src scripts && oxfmt --check src scripts",
+    "check": "pnpm validate:content && node --test scripts/validate-content.test.mjs && wrangler types && tsrs --noEmit && oxlint src scripts && oxfmt --check src scripts",
     "format": "oxfmt src scripts"
   },
   "devDependencies": {
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
-    "typescript": "5.9.3",
+    "tsrs": "7.1.0-beta.tsrs5",
     "wrangler": "4.168.0"
   }
 }

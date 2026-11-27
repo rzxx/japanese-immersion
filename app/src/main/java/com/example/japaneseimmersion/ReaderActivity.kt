@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
+import kotlin.concurrent.thread
 
 class ReaderActivity : ImmersionActivity() {
     private val destinations = mutableStateListOf(DailyDestination.READING)
@@ -37,7 +38,7 @@ class ReaderActivity : ImmersionActivity() {
                 )
             }
         }
-        removeOldShortcut()
+        thread(name = "legacy-shortcut", block = ::removeOldShortcut)
     }
 
     override fun onStart() {
