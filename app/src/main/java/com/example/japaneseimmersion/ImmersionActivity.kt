@@ -20,9 +20,9 @@ abstract class ImmersionActivity : ComponentActivity() {
         enableEdgeToEdge()
     }
 
-    internal fun loadEdition(onFailure: () -> Unit, display: (Edition) -> Unit) {
+    internal fun <T> loadEdition(read: EditionStore.() -> T, onFailure: () -> Unit, display: (T) -> Unit) {
         thread(name = "daily-edition") {
-            val result = runCatching { EditionStore(applicationContext).use { it.today() } }
+            val result = runCatching { EditionStore(applicationContext).use { it.read() } }
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     result.onSuccess(display).onFailure {

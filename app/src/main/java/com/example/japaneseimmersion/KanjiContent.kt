@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -29,11 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val japanese = LocaleList("ja-JP")
-private val english = LocaleList("en")
 
 @Composable
-internal fun KanjiContent(kanji: Kanji) {
+internal fun KanjiContent(kanji: Kanji, language: HelpLanguage) {
     val study = kanji.study
+    val glossLocale = LocaleList(language.tag)
     val margin = dimensionResource(R.dimen.reader_margin)
     Column(
         modifier = Modifier.widthIn(max = dimensionResource(R.dimen.reader_max_width)).fillMaxWidth()
@@ -57,12 +56,12 @@ internal fun KanjiContent(kanji: Kanji) {
                 if (study != null) {
                     Text(
                         study.meaning,
-                        style = MaterialTheme.typography.titleLarge.copy(localeList = english),
+                        style = MaterialTheme.typography.titleLarge.copy(localeList = glossLocale),
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        pluralStringResource(R.plurals.kanji_strokes, study.strokes, study.strokes),
-                        style = MaterialTheme.typography.labelMedium.copy(localeList = english),
+                        stringResource(R.string.kanji_strokes, study.strokes),
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -72,13 +71,13 @@ internal fun KanjiContent(kanji: Kanji) {
             if (study.kunReadings.isNotEmpty()) {
                 ReadingGroup(
                     R.string.kanji_kun, study.kunReadings,
-                    kanji.examples.filter { it.type == KanjiReading.KUN }, kanji.character,
+                    kanji.examples.filter { it.type == KanjiReading.KUN }, kanji.character, glossLocale,
                 )
             }
             if (study.onReadings.isNotEmpty()) {
                 ReadingGroup(
                     R.string.kanji_on, study.onReadings,
-                    kanji.examples.filter { it.type == KanjiReading.ON }, kanji.character,
+                    kanji.examples.filter { it.type == KanjiReading.ON }, kanji.character, glossLocale,
                 )
             }
         }
@@ -89,7 +88,7 @@ internal fun KanjiContent(kanji: Kanji) {
                     stringResource(R.string.kanji_examples), Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
-                for (example in otherExamples) ExampleWord(example, kanji.character)
+                for (example in otherExamples) ExampleWord(example, kanji.character, glossLocale)
             }
         }
     }
@@ -101,6 +100,7 @@ private fun ReadingGroup(
     readings: List<String>,
     examples: List<KanjiExample>,
     character: String,
+    glossLocale: LocaleList,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -115,12 +115,12 @@ private fun ReadingGroup(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        for (example in examples) ExampleWord(example, character)
+        for (example in examples) ExampleWord(example, character, glossLocale)
     }
 }
 
 @Composable
-private fun ExampleWord(example: KanjiExample, character: String) {
+private fun ExampleWord(example: KanjiExample, character: String, glossLocale: LocaleList) {
     val emphasis = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     val word = buildAnnotatedString {
         append(example.word)
@@ -142,6 +142,6 @@ private fun ExampleWord(example: KanjiExample, character: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(example.meaning, style = MaterialTheme.typography.bodyMedium.copy(localeList = english))
+        Text(example.meaning, style = MaterialTheme.typography.bodyMedium.copy(localeList = glossLocale))
     }
 }

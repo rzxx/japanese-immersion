@@ -1,5 +1,10 @@
 package com.example.japaneseimmersion
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +43,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.dimensionResource
@@ -51,12 +57,14 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 // A null sentence index refers to the date heading.
@@ -77,14 +85,28 @@ internal sealed interface ReadingHelp {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReadingScreen(
-    edition: Edition,
+    edition: Edition?,
+    date: LocalDate,
+    language: HelpLanguage,
+    failed: Boolean,
+    onRetry: () -> Unit,
     scroll: ScrollState,
     help: ReadingHelp?,
     onHelp: (ReadingHelp?) -> Unit,
     actions: @Composable RowScope.() -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
-    val heading = remember(edition.date) { readingHeading(edition.date) }
-    fun passageAt(position: ReadingPosition): Sentence = position.sentence?.let(edition.sentences::get) ?: heading
+    val heading = remember(date, language, edition != null, failed) {
+        if (edition == null && !failed) ReadingStatusText.LOADING.passage(language)
+        else readingHeading(date, language)
+    }
+    val passages = remember(edition, failed, language) {
+        edition?.sentences ?: if (failed) listOf(
+            ReadingStatusText.UNAVAILABLE.passage(language),
+            ReadingStatusText.RETRY.passage(language),
+        ) else emptyList()
+    }
+    fun passageAt(position: ReadingPosition): Sentence = position.sentence?.let(passages::get) ?: heading
     val tapWord: (ReadingPosition) -> Unit = { position ->
         val pending = help as? ReadingHelp.Choose
         if (pending != null && pending.position.sentence == position.sentence && position.part in pending.partners) {
@@ -126,8 +148,18 @@ internal fun ReadingScreen(
     }
 
     val onBlankTap = dismiss.takeIf { help != null }
+    val headingModifier = if (edition == null && !failed && help == null) {
+        val pulse = rememberInfiniteTransition(label = "reading load").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.65f,
+            animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
+            label = "title opacity",
+        )
+        Modifier.graphicsLayer { alpha = pulse.value }
+    } else Modifier
     ImmersionScreen(
         title = R.string.daily_reading,
+        onBack = onBack,
         actions = actions,
         titleContent = {
             Passage(
@@ -138,6 +170,7 @@ internal fun ReadingScreen(
                 onBlankTap = onBlankTap,
                 style = MaterialTheme.typography.titleLarge.copy(localeList = LocaleList("ja-JP")),
                 maxLines = 2,
+                modifier = headingModifier,
             )
         },
     ) {
@@ -154,7 +187,7 @@ internal fun ReadingScreen(
                 sheetDragHandle = if (visibleHelp == null) null else { { BottomSheetDefaults.DragHandle() } },
                 sheetContent = {
                     Box(Modifier.fillMaxWidth().height(contentHeight)) {
-                        if (visibleHelp != null && clue != null) ClueContent(clue, visibleHelp)
+                        if (visibleHelp != null && clue != null) ClueContent(clue, visibleHelp, language)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -163,19 +196,32 @@ internal fun ReadingScreen(
                 Box(Modifier.fillMaxSize().pointerInput(help != null) {
                     if (blankTap != null) detectTapGestures(onTap = { blankTap?.invoke() })
                 }) {
-                    Article(
-                        edition, scroll, help?.position, highlights, sheet.currentValue,
-                        tapWord, longPress, onBlankTap,
-                        Modifier.fillMaxWidth().layout { measurable, constraints ->
-                            // The standard sheet overlays its body. Clip the article at the live sheet edge.
-                            val top = if (visibleHelp == null) constraints.maxHeight else {
-                                runCatching { sheet.requireOffset().roundToInt() }
-                                    .getOrDefault(constraints.maxHeight).coerceIn(0, constraints.maxHeight)
-                            }
-                            val reader = measurable.measure(constraints.copy(minHeight = top, maxHeight = top))
-                            layout(reader.width, reader.height) { reader.placeRelative(0, 0) }
-                        },
-                    )
+                    val body = Modifier.fillMaxWidth().layout { measurable, constraints ->
+                        // The standard sheet overlays its body. Clip at the live sheet edge.
+                        val top = if (visibleHelp == null) constraints.maxHeight else {
+                            runCatching { sheet.requireOffset().roundToInt() }
+                                .getOrDefault(constraints.maxHeight).coerceIn(0, constraints.maxHeight)
+                        }
+                        val reader = measurable.measure(constraints.copy(minHeight = top, maxHeight = top))
+                        layout(reader.width, reader.height) { reader.placeRelative(0, 0) }
+                    }
+                    if (edition != null) {
+                        Article(
+                            edition, scroll, help?.position, highlights, sheet.currentValue,
+                            tapWord, longPress, onBlankTap, body,
+                        )
+                    } else {
+                        ReadingStatus(failed, onRetry, onRetryClue = { tapWord(ReadingPosition(1, 0)) }, modifier = body) {
+                            Passage(
+                                sentence = passages[0],
+                                highlights = if (help?.position?.sentence == 0) highlights else emptyMap(),
+                                onWord = { tapWord(ReadingPosition(0, it)) },
+                                onSentence = { longPress(ReadingPosition(0, it)) },
+                                onBlankTap = onBlankTap,
+                                style = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -234,6 +280,7 @@ private fun Passage(
     onSentence: (Int) -> Unit,
     onBlankTap: (() -> Unit)?,
     style: TextStyle,
+    modifier: Modifier = Modifier,
     anchor: Int? = null,
     sheetPosition: SheetValue? = null,
     maxLines: Int = Int.MAX_VALUE,
@@ -275,7 +322,7 @@ private fun Passage(
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { layout = it },
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester)
+        modifier = modifier.fillMaxWidth().bringIntoViewRequester(requester)
             .pointerInput(sentence) {
                 fun partAt(position: Offset): Int? {
                     val offset = layout?.characterAt(position) ?: return null

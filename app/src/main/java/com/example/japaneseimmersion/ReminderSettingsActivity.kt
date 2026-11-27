@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,10 +49,12 @@ class ReminderSettingsActivity : ImmersionActivity() {
     private var reminders by mutableStateOf(ReminderPreferences())
     private var canNotify by mutableStateOf(false)
     private var permissionRequested by mutableStateOf(false)
+    private var helpLanguageOverride by mutableStateOf<HelpLanguage?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reminders = ReadingReminders.read(this)
+        helpLanguageOverride = HelpLanguage.readOverride(this)
         permissionRequested = savedInstanceState?.getBoolean(PERMISSION_REQUESTED) == true
         setContent {
             ImmersionTheme {
@@ -73,6 +78,8 @@ class ReminderSettingsActivity : ImmersionActivity() {
     @Composable
     private fun ReminderControls() {
         var showTimeInput by rememberSaveable { mutableStateOf(false) }
+        var showHelpLanguage by rememberSaveable { mutableStateOf(false) }
+        val systemLanguageLabel = stringResource(R.string.help_language_system, HelpLanguage.systemDefault(this).label)
         val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             canNotify = granted && ReadingReminders.canNotify(this)
             if (canNotify) save(reminders.copy(enabled = true))
@@ -92,6 +99,15 @@ class ReminderSettingsActivity : ImmersionActivity() {
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.reader_max_width)).fillMaxWidth()
                 .verticalScroll(rememberScrollState()).padding(horizontal = dimensionResource(R.dimen.reader_margin)),
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { showHelpLanguage = true },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(stringResource(R.string.help_language))
+                Text(helpLanguageOverride?.label ?: systemLanguageLabel, color = MaterialTheme.colorScheme.primary)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
                     .toggleable(value = reminders.enabled, role = Role.Switch, onValueChange = toggle),
@@ -117,6 +133,35 @@ class ReminderSettingsActivity : ImmersionActivity() {
             } else if (!canNotify && (permissionRequested || reminders.enabled)) {
                 TextButton(onClick = ::openNotificationSettings) { Text(stringResource(R.string.notification_settings)) }
             }
+        }
+        if (showHelpLanguage) {
+            AlertDialog(
+                onDismissRequest = { showHelpLanguage = false },
+                title = { Text(stringResource(R.string.help_language)) },
+                text = {
+                    Column(Modifier.selectableGroup()) {
+                        for (language in listOf(null) + HelpLanguage.entries) {
+                            val selected = helpLanguageOverride == language
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .selectable(selected = selected, role = Role.RadioButton) {
+                                        HelpLanguage.saveOverride(this@ReminderSettingsActivity, language)
+                                        helpLanguageOverride = language
+                                        showHelpLanguage = false
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                RadioButton(selected = selected, onClick = null)
+                                Text(language?.label ?: systemLanguageLabel)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showHelpLanguage = false }) { Text(stringResource(R.string.cancel)) }
+                },
+            )
         }
         if (showTimeInput) {
             val time = rememberTimePickerState(reminders.time.hour, reminders.time.minute, is24Hour = true)

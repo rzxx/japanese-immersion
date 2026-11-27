@@ -127,7 +127,7 @@ internal fun describeClue(
 }
 
 @Composable
-internal fun ClueContent(clue: Clue, help: ReadingHelp) {
+internal fun ClueContent(clue: Clue, help: ReadingHelp, language: HelpLanguage) {
     val japanese = LocaleList("ja-JP")
     key(help) {
         Column(
@@ -168,7 +168,7 @@ internal fun ClueContent(clue: Clue, help: ReadingHelp) {
                 Text(
                     clue.body,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 18.sp, lineHeight = 26.sp, localeList = LocaleList("en"),
+                        fontSize = 18.sp, lineHeight = 26.sp, localeList = LocaleList(language.tag),
                     ),
                 )
             }

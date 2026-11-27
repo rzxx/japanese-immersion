@@ -3,9 +3,14 @@
     <string name="app_name">日本語にひたる</string>
     <string name="daily_reading">今日の読みもの</string>
     <string name="daily_kanji">今日の漢字</string>
+    <string name="archive_action">履歴</string>
+    <string name="archive_title">過去の読みもの</string>
+    <string name="archive_date">%1$d年%2$d月%3$d日</string>
     <string name="kanji_action">漢字</string>
     <string name="back">戻る</string>
     <string name="settings">設定</string>
+    <string name="help_language">ヒントの言語</string>
+    <string name="help_language_system">端末の言語 (%1$s)</string>
     <string name="daily_reminder">毎日の通知</string>
     <string name="reminder_time">通知時刻</string>
     <string name="save">保存</string>
@@ -16,15 +21,12 @@
     <string name="connections">つながり</string>
     <string name="sentence">この文</string>
     <string name="this_title">この見出し</string>
-    <string name="reveal_translation">英訳を表示</string>
-    <string name="translation">英訳</string>
+    <string name="reveal_translation">訳を表示</string>
+    <string name="translation">訳</string>
     <string name="kanji_examples">例</string>
     <string name="kanji_kun">訓読み · Kun’yomi</string>
     <string name="kanji_on">音読み · On’yomi</string>
-    <plurals name="kanji_strokes">
-        <item quantity="one">%d stroke</item>
-        <item quantity="other">%d strokes</item>
-    </plurals>
+    <string name="kanji_strokes">%d画</string>
     <string name="reading_error">読みものを開けませんでした。</string>
     <string name="retry">もう一度</string>
     <string name="lookup_word">「%1$s」を調べる</string>

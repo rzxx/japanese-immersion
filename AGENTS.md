@@ -4,17 +4,19 @@ Each edition is a short Japanese piece plus a daily kanji. A beginner can enter 
 
 Save each piece as `content/YYYY-MM-DD.json` using its edition date. The app builds the tappable heading from that date.
 
+Keep Japanese text, readings, and clue spans shared. Use `{"en":"…","ru":"…"}` for localized meanings, translations, and relationship text. For a connector without a highlight, use `{"text":{"en":"…","ru":"…"}}`. Plain strings are English defaults. Translate a relationship as a whole, keeping the same marked roles. Review both languages for spoilers.
+
 ## Choose the daily kanji
 
-- Use a short English meaning and common example words with precise glosses. A pair like `減る` and `減らす` can show the distinction directly. Keep the daily kanji screen in dictionary format. Skip usage paragraphs and explanations of the reading labels.
+- Use short English and Russian meanings and common example words with precise glosses. A pair like `減る` and `減らす` can show the distinction directly. Keep the daily kanji screen in dictionary format. Skip usage paragraphs and explanations of the reading labels.
 - Check the Japanese readings and stroke count against a kanji dictionary. Put common readings in `kanji.study.kun` and `kanji.study.on`. Use an empty list when one type has no relevant reading. Label each example with the reading type the character uses in that word and include the word’s full kana reading and gloss.
 
 ## Write the help in this order
 
 1. **Segment the Japanese.** Rejoining the parts must reproduce the piece exactly. Keep the writing of a single word or inflected form together. Split adjacent words and particles, including kana-only words. Read through every tap target once.
 2. **Give every word a safe first lookup.** Put the reading, a short dictionary sense, and any useful form label in `lookup`. Keep the definition specific to the selected word. For an inflected word, a base sense and compact form label often read better than a translated phrase. Simple lines may become clear after a few lookups.
-3. **Add a connection only when there is a relationship worth explaining.** Say what the parts do together in this sentence. Use the smallest spans needed. Mark each role with a separate English phrase tied to its Japanese span. Use `entry` on a multi-part span to name the word that opens that role. The same connection is available from each entry.
-4. **Review for spoilers.** Read the clue as someone who has opened none of the neighboring words. The clue can identify a role such as “the action” or “who the quote is for.” The meaning of a neighboring content word belongs in that word’s lookup. Keep the complete English sentence in `translation`, which the reader reveals after a sentence long-press and an explicit tap.
+3. **Add a connection only when there is a relationship worth explaining.** Say what the parts do together in this sentence. Use the smallest spans needed. In each language, mark each role with a separate phrase tied to its Japanese span. Use `entry` on a multi-part span to name the word that opens that role. The same connection is available from each entry.
+4. **Review for spoilers.** Read the clue as someone who has opened none of the neighboring words. The clue can identify a role such as “the action” or “who the quote is for.” The meaning of a neighboring content word belongs in that word’s lookup. Keep the complete sentence translations in `translation`, which the reader reveals after a sentence long-press and an explicit tap.
 
 ## Examples from the first edition
 
@@ -26,6 +28,13 @@ Save each piece as `content/YYYY-MM-DD.json` using its edition date. The app bui
 ## Before an edition ships
 
 - Run `pnpm validate:content` from `worker`. This checks tap targets and color mappings and flags common spoiler and navigation-copy mistakes. It also runs as part of `pnpm check`, and the local seed rejects invalid content.
-- Read each clue with its highlights in the reader. For every colored span, ask what the phrase tells the reader about that span. Drop any span whose only purpose is to send the reader somewhere else. Review the Japanese, the English, and the spoiler boundary directly.
-- Increment the edition's `revision` when correcting a published or bundled piece so installations with a cached copy pick up the correction.
+- Read each clue with its highlights in the reader. For every colored span, ask what the phrase tells the reader about that span. Drop any span whose only purpose is to send the reader somewhere else. Review the Japanese, both help languages, and the spoiler boundary directly.
+- Increment the edition's `revision` when correcting a published piece so installations with a cached copy pick up the correction.
 - Keep guidance or fixtures for a recurring failure here or in the validation tests, so later editions can catch it before review.
+
+## Publish an edition
+
+- Use `pnpm db:queue --date YYYY-MM-DD --remote` from `worker` to queue a verified edition in the configured live D1 database. The default release is midnight UTC on the edition date. Use `--release-at` with an ISO timestamp to set when it becomes eligible. It ships on the next scheduled run at or after that time. Omit `--remote` for local D1.
+- The private publisher runs daily at midnight UTC. It deploys the new edition and updated archive together. Keep an existing revision's file immutable and increment the revision for any correction.
+- Keep future drafts in `content` and D1. Android gets editions from the public archive and saves opened days in its local cache. The home screen uses the current UTC date, matching the release schedule.
+- For initial Cloudflare setup, create D1 and set its ID, your account ID, and the public Worker name in the publisher configuration. Apply the migrations and queue the initial editions. Run `pnpm public:prepare` to build the public archive from published D1 rows and deploy `wrangler.public.jsonc` once to establish the public URL. Add the deploy API token as the `CLOUDFLARE_API_TOKEN` Worker secret, then deploy the publisher configuration. Set Android's `editionApiUrl` to the public origin. For a local preview, queue editions without `--remote`, then run `pnpm dev:public` to serve editions due as of the local clock.

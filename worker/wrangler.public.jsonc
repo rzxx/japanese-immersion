@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "japanese-immersion",
+  "compatibility_date": "2026-11-26",
+  "assets": {
+    "directory": "./build/public",
+    "not_found_handling": "none"
+  }
+}

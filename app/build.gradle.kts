@@ -31,7 +31,6 @@ android {
     bundle {
         language.enableSplit = false
     }
-    sourceSets.getByName("main").assets.directories.add("../content")
 }
 
 dependencies {
