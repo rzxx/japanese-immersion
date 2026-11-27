@@ -94,24 +94,48 @@ export function validateEdition(edition, path) {
     path,
     "expected a positive revision",
   );
-  expect(hasText(edition.kanji?.character), path, "expected a daily kanji");
-  const examples = edition.kanji.examples;
+  const kanji = edition.kanji;
+  expect(/^\p{Unified_Ideograph}$/u.test(kanji?.character), path, "expected one daily kanji");
+  const study = kanji.study;
+  expect(hasText(study?.meaning), path, "give the kanji a short meaning");
+  expect(Number.isInteger(study.strokes) && study.strokes > 0, path, "expected a stroke count");
+  for (const type of ["kun", "on"]) {
+    expect(
+      Array.isArray(study[type]) && study[type].every(hasText),
+      path,
+      `expected a list of Japanese ${type} readings`,
+    );
+  }
+  expect(study.kun.length + study.on.length > 0, path, "expected at least one Japanese reading");
+  const examples = kanji.examples;
   expect(
     Array.isArray(examples) &&
       examples.length > 0 &&
       examples.every(
-        (example) => hasText(example?.word) && hasText(example.reading) && hasText(example.meaning),
+        (example) =>
+          hasText(example?.word) &&
+          example.word.includes(kanji.character) &&
+          hasText(example.reading) &&
+          hasText(example.meaning) &&
+          (example.type === "kun" || example.type === "on") &&
+          study[example.type].length > 0,
       ),
     path,
-    "expected kanji examples with readings and meanings",
+    "expected example words containing the kanji, grouped by reading type",
   );
+  for (const type of ["kun", "on"]) {
+    expect(
+      study[type].length === 0 || examples.some((example) => example.type === type),
+      path,
+      `expected an example for ${type} readings`,
+    );
+  }
   expect(
     Array.isArray(edition.sentences) && edition.sentences.length > 0,
     path,
     "expected at least one sentence",
   );
 
-  if (edition.title !== undefined) validatePassage(edition.title, `${path}, title`);
   for (const [index, sentence] of edition.sentences.entries()) {
     validatePassage(sentence, `${path}, sentence ${index + 1}`);
   }
@@ -152,14 +176,20 @@ function validatePassage(sentence, at) {
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+export function readEditions() {
   const files = readdirSync(contentDirectory, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
     .map((entry) => entry.name)
     .sort();
   expect(files.length > 0, "content", "expected an edition file");
-  for (const file of files) {
-    validateEdition(JSON.parse(readFileSync(new URL(file, contentDirectory), "utf8")), file);
-  }
-  console.log(`Validated ${files.length} edition file(s).`);
+  return files.map((file) => {
+    const edition = JSON.parse(readFileSync(new URL(file, contentDirectory), "utf8"));
+    validateEdition(edition, file);
+    expect(file === `${edition.date}.json`, file, `rename the edition to ${edition.date}.json`);
+    return edition;
+  });
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  console.log(`Validated ${readEditions().length} edition file(s).`);
 }

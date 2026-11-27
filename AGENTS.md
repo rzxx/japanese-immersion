@@ -2,7 +2,12 @@
 
 Each edition is a short Japanese piece plus a daily kanji. A beginner can enter with little vocabulary and work out the piece through word lookups and relationships in the text.
 
-The optional `title` uses the same parts, connections, and translation as a sentence. Keep it short enough for the top bar and leave the piece's payoff in the body.
+Save each piece as `content/YYYY-MM-DD.json` using its edition date. The app builds the tappable heading from that date.
+
+## Choose the daily kanji
+
+- Use a short English meaning and common example words with precise glosses. A pair like `減る` and `減らす` can show the distinction directly. Keep the daily kanji screen in dictionary format. Skip usage paragraphs and explanations of the reading labels.
+- Check the Japanese readings and stroke count against a kanji dictionary. Put common readings in `kanji.study.kun` and `kanji.study.on`. Use an empty list when one type has no relevant reading. Label each example with the reading type the character uses in that word and include the word’s full kana reading and gloss.
 
 ## Write the help in this order
 

@@ -18,7 +18,13 @@
     <string name="this_title">この見出し</string>
     <string name="reveal_translation">英訳を表示</string>
     <string name="translation">英訳</string>
-    <string name="kanji_example">%1$s（%2$s）</string>
+    <string name="kanji_examples">例</string>
+    <string name="kanji_kun">訓読み · Kun’yomi</string>
+    <string name="kanji_on">音読み · On’yomi</string>
+    <plurals name="kanji_strokes">
+        <item quantity="one">%d stroke</item>
+        <item quantity="other">%d strokes</item>
+    </plurals>
     <string name="reading_error">読みものを開けませんでした。</string>
     <string name="retry">もう一度</string>
     <string name="lookup_word">「%1$s」を調べる</string>

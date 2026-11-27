@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { validateEdition } from "./validate-content.mjs";
 
 const sample = JSON.parse(
-  readFileSync(new URL("../../content/sample.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../content/2026-11-26.json", import.meta.url), "utf8"),
 );
 
 test("structural clues and ordinary dictionary meanings pass", () => {
@@ -64,12 +64,11 @@ test("keeps kana-only words tappable", () => {
   assert.throws(() => validateEdition(edition, "sample"), /first-tap dictionary meaning/);
 });
 
-test("applies the same lookup and spoiler rules to the optional title", () => {
+test("requires kanji examples for each listed type of reading", () => {
   const edition = structuredClone(sample);
-  const title = edition.title;
-  title.parts[1].lookup.meaning = title.translation;
-  assert.throws(() => validateEdition(edition, "sample"), /title.*full English sentence/);
-  delete edition.title;
+  edition.kanji.examples = edition.kanji.examples.filter((example) => example.type === "kun");
+  assert.throws(() => validateEdition(edition, "sample"), /expected an example for on readings/);
+  edition.kanji.study.on = [];
   assert.doesNotThrow(() => validateEdition(edition, "sample"));
 });
 

@@ -1,22 +1,21 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateEdition } from "./validate-content.mjs";
+import { readEditions } from "./validate-content.mjs";
 
-const edition = JSON.parse(
-  readFileSync(new URL("../../content/sample.json", import.meta.url), "utf8"),
-);
-validateEdition(edition, "sample.json");
 const sqlString = (value) => `'${value.replaceAll("'", "''")}'`;
+const rows = readEditions().map(
+  (edition) => `(${sqlString(edition.date)}, ${sqlString(JSON.stringify(edition))})`,
+);
 const directory = mkdtempSync(join(tmpdir(), "japanese-immersion-"));
 const file = join(directory, "edition.sql");
 
 try {
   writeFileSync(
     file,
-    `INSERT INTO editions (date, document) VALUES (${sqlString(edition.date)}, ${sqlString(JSON.stringify(edition))})
+    `INSERT INTO editions (date, document) VALUES ${rows.join(",\n")}
       ON CONFLICT(date) DO UPDATE SET document = excluded.document;`,
   );
   const wrangler = fileURLToPath(

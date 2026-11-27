@@ -59,7 +59,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
-// A null sentence index refers to the edition title.
+// A null sentence index refers to the date heading.
 internal data class ReadingPosition(val sentence: Int?, val part: Int)
 
 internal sealed interface ReadingHelp {
@@ -83,10 +83,12 @@ internal fun ReadingScreen(
     onHelp: (ReadingHelp?) -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
+    val heading = remember(edition.date) { readingHeading(edition.date) }
+    fun passageAt(position: ReadingPosition): Sentence = position.sentence?.let(edition.sentences::get) ?: heading
     val tapWord: (ReadingPosition) -> Unit = { position ->
         val pending = help as? ReadingHelp.Choose
         if (pending != null && pending.position.sentence == position.sentence && position.part in pending.partners) {
-            val matching = edition.passageAt(position).connections.filter {
+            val matching = passageAt(position).connections.filter {
                 pending.position.part in it.entries && position.part in it.entries
             }
             onHelp(ReadingHelp.Relationship(pending.position, matching))
@@ -106,7 +108,7 @@ internal fun ReadingScreen(
     var previousHelp by remember { mutableStateOf<ReadingHelp?>(null) }
     if (help != null) SideEffect { previousHelp = help }
     val visibleHelp = help ?: previousHelp
-    val clue = visibleHelp?.let { describeClue(edition.passageAt(it.position), it, tapWord, onHelp) }
+    val clue = visibleHelp?.let { describeClue(passageAt(it.position), it, tapWord, onHelp) }
     val highlights = if (help == null) emptyMap() else checkNotNull(clue).highlights
     LaunchedEffect(sheet, help != null) {
         snapshotFlow { sheet.hasPartiallyExpandedState }.first { it }
@@ -128,21 +130,15 @@ internal fun ReadingScreen(
         title = R.string.daily_reading,
         actions = actions,
         titleContent = {
-            val title = edition.title
-            if (title == null) {
-                Text(stringResource(R.string.daily_reading))
-            } else {
-                val active = help?.position?.takeIf { it.sentence == null }
-                Passage(
-                    sentence = title,
-                    highlights = if (active == null) emptyMap() else highlights,
-                    onWord = { tapWord(ReadingPosition(null, it)) },
-                    onSentence = { longPress(ReadingPosition(null, it)) },
-                    onBlankTap = onBlankTap,
-                    style = MaterialTheme.typography.titleLarge.copy(localeList = LocaleList("ja-JP")),
-                    maxLines = 2,
-                )
-            }
+            Passage(
+                sentence = heading,
+                highlights = if (help != null && help.position.sentence == null) highlights else emptyMap(),
+                onWord = { tapWord(ReadingPosition(null, it)) },
+                onSentence = { longPress(ReadingPosition(null, it)) },
+                onBlankTap = onBlankTap,
+                style = MaterialTheme.typography.titleLarge.copy(localeList = LocaleList("ja-JP")),
+                maxLines = 2,
+            )
         },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
@@ -185,9 +181,6 @@ internal fun ReadingScreen(
         }
     }
 }
-
-private fun Edition.passageAt(position: ReadingPosition): Sentence =
-    position.sentence?.let(sentences::get) ?: checkNotNull(title)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -9,7 +9,6 @@ internal data class Edition(
     val revision: Int,
     val kanji: Kanji,
     val sentences: List<Sentence>,
-    val title: Sentence?,
 ) {
     companion object {
         fun read(json: String): Edition {
@@ -18,11 +17,28 @@ internal data class Edition(
             return Edition(
                 LocalDate.parse(document.getString("date")),
                 document.optInt("revision", 1),
-                Kanji(kanji.getString("character"), kanji.getJSONArray("examples").objects { example ->
-                    KanjiExample(example.getString("word"), example.getString("reading"), example.getString("meaning"))
-                }),
+                Kanji(
+                    character = kanji.getString("character").also { require(it.isNotEmpty()) },
+                    examples = kanji.getJSONArray("examples").objects { example ->
+                        KanjiExample(
+                            example.getString("word"), example.getString("reading"), example.getString("meaning"),
+                            when (example.optString("type")) {
+                                "kun" -> KanjiReading.KUN
+                                "on" -> KanjiReading.ON
+                                else -> null
+                            },
+                        )
+                    },
+                    study = kanji.optJSONObject("study")?.let { study ->
+                        KanjiStudy(
+                            meaning = study.getString("meaning"),
+                            onReadings = study.getJSONArray("on").strings(),
+                            kunReadings = study.getJSONArray("kun").strings(),
+                            strokes = study.getInt("strokes"),
+                        )
+                    },
+                ),
                 document.getJSONArray("sentences").objects(::readSentence).also { require(it.isNotEmpty()) },
-                document.optJSONObject("title")?.let(::readSentence),
             )
         }
 
@@ -65,8 +81,15 @@ internal data class Edition(
     }
 }
 
-internal data class Kanji(val character: String, val examples: List<KanjiExample>)
-internal data class KanjiExample(val word: String, val reading: String, val meaning: String)
+internal data class Kanji(val character: String, val examples: List<KanjiExample>, val study: KanjiStudy?)
+internal data class KanjiStudy(
+    val meaning: String,
+    val onReadings: List<String>,
+    val kunReadings: List<String>,
+    val strokes: Int,
+)
+internal enum class KanjiReading { KUN, ON }
+internal data class KanjiExample(val word: String, val reading: String, val meaning: String, val type: KanjiReading?)
 internal data class Sentence(val parts: List<Part>, val connections: List<Connection>, val translation: String)
 internal data class Part(val text: String, val lookup: Lookup?)
 internal data class Lookup(val reading: String, val meaning: String)
@@ -78,3 +101,5 @@ internal data class ClueFragment(val text: String, val parts: List<Int> = emptyL
 
 private fun <T> JSONArray.objects(read: (JSONObject) -> T): List<T> =
     List(length()) { read(getJSONObject(it)) }
+
+private fun JSONArray.strings(): List<String> = List(length(), ::getString)

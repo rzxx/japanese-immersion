@@ -1,17 +1,13 @@
 package com.example.japaneseimmersion
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,13 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 
@@ -140,30 +132,6 @@ internal fun ImmersionScreen(
             contentAlignment = Alignment.TopCenter,
         ) {
             content()
-        }
-    }
-}
-
-@Composable
-private fun KanjiContent(kanji: Kanji) {
-    val japanese = LocaleList("ja-JP")
-    Column(
-        modifier = Modifier.widthIn(max = dimensionResource(R.dimen.reader_max_width)).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).padding(dimensionResource(R.dimen.reader_margin)),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Text(
-            kanji.character, modifier = Modifier.fillMaxWidth(), fontSize = 98.sp, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.displayLarge.copy(localeList = japanese),
-        )
-        for (example in kanji.examples) {
-            Column {
-                Text(
-                    stringResource(R.string.kanji_example, example.word, example.reading),
-                    style = MaterialTheme.typography.headlineSmall.copy(localeList = japanese),
-                )
-                Text(example.meaning, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }

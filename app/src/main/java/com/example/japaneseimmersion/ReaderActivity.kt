@@ -16,7 +16,7 @@ class ReaderActivity : ImmersionActivity() {
     private var edition by mutableStateOf<Edition?>(null)
     private var failed by mutableStateOf(false)
     private var help by mutableStateOf<ReadingHelp?>(null)
-    private var requestedDay: LocalDate? = null
+    private var loadingDay: LocalDate? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState?.getBoolean(KANJI_SELECTED) == true &&
@@ -48,16 +48,18 @@ class ReaderActivity : ImmersionActivity() {
 
     private fun refreshEdition() {
         val day = LocalDate.now()
-        if (requestedDay == day) return
-        requestedDay = day
+        if (loadingDay == day || edition?.date == day) return
+        loadingDay = day
         failed = false
         loadEdition(onFailure = {
-            if (requestedDay == day) {
-                requestedDay = null
+            if (loadingDay == day) {
+                loadingDay = null
                 failed = true
             }
         }) { next ->
-            if (requestedDay != day || edition == next) return@loadEdition
+            if (loadingDay != day) return@loadEdition
+            loadingDay = null
+            if (edition == next) return@loadEdition
             help = null
             edition = next
         }
