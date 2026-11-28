@@ -11,7 +11,10 @@ export type Publication = {
 
 const archivePath = "/archive.json";
 const editionPath = /^\/editions\/(\d{4}-\d{2}-\d{2})\.r(\d+)\.json$/;
-const dueCondition = "published = 0 AND release_at <= ?";
+const dueCondition = "queued.published = 0 AND queued.release_at <= ?";
+const correctionCondition = `${dueCondition} AND queued.date = ? AND queued.revision > (
+  SELECT MAX(live.revision) FROM editions AS live WHERE live.date = queued.date AND live.published = 1
+)`;
 
 export async function assetFingerprint(document: string): Promise<Asset> {
   const bytes = new TextEncoder().encode(document);
@@ -29,26 +32,29 @@ export async function publishDue(
   db: D1Database,
   through: number,
   deploy: (publication: Publication) => Promise<void>,
+  { correctionDate }: { correctionDate?: string } = {},
 ): Promise<number> {
+  const condition = correctionDate === undefined ? dueCondition : correctionCondition;
+  const bindings = correctionDate === undefined ? [through] : [through, correctionDate];
   const lease = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
   const state = await db
     .prepare(
       `UPDATE publication_state SET lease = ?, lease_until = ?
-     WHERE id = 1 AND lease_until <= ? AND EXISTS (SELECT 1 FROM editions WHERE ${dueCondition})
+     WHERE id = 1 AND lease_until <= ? AND EXISTS (SELECT 1 FROM editions AS queued WHERE ${condition})
      RETURNING archive, manifest`,
     )
-    .bind(lease, now + 1200, now, through)
+    .bind(lease, now + 1200, now, ...bindings)
     .first<PublicationState>();
   if (!state) return 0;
 
   try {
     const { results: due } = await db
       .prepare(
-        `SELECT date, revision, document FROM editions WHERE ${dueCondition}
+        `SELECT date, revision, document FROM editions AS queued WHERE ${condition}
        ORDER BY date, revision`,
       )
-      .bind(through)
+      .bind(...bindings)
       .all<QueuedEdition>();
     const archive: Archive = JSON.parse(state.archive);
     const manifest: Manifest = JSON.parse(state.manifest);

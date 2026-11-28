@@ -188,3 +188,38 @@ test("a failed deployment leaves the queue retryable and a parallel trigger does
   assert.equal(await publishDue(db, day, target.deploy), 2);
   assert.equal(await publishDue(db, day, assert.fail), 0);
 });
+
+test("publishes eligible corrections for only the requested published date", async () => {
+  const { db, sqlite, queue } = setup();
+  const target = cloudflare();
+  queue(today);
+  await publishDue(db, day, target.deploy);
+
+  const correction = { ...today, revision: today.revision + 1 };
+  const laterCorrection = { ...today, revision: today.revision + 2 };
+  const earlierCorrection = { ...today, date: "2026-11-26", revision: 8 };
+  const newDay = { ...today, date: "2026-11-28" };
+  const upcoming = { ...today, date: "2026-11-29" };
+  queue(correction);
+  queue(laterCorrection, "2026-11-27T12:00:00Z");
+  queue(earlierCorrection);
+  queue(newDay, "2026-11-27T00:00:00Z");
+  queue(upcoming);
+
+  const through = day + 3600;
+  assert.equal(await publishDue(db, through, assert.fail, { correctionDate: newDay.date }), 0);
+  assert.equal(await publishDue(db, through, target.deploy, { correctionDate: today.date }), 1);
+  const path = `/editions/${today.date}.r${correction.revision}.json`;
+  assert.deepEqual(JSON.parse(target.live["/archive.json"]), {
+    latest: today.date,
+    editions: { [earlierCorrection.date]: olderPath, [today.date]: path },
+  });
+  assert.deepEqual(JSON.parse(target.live[path]), correction);
+  assert.deepEqual(JSON.parse(target.live[todayPath]), today);
+  assert.equal(target.missing.length, 2);
+  assert.equal(
+    sqlite.prepare("SELECT count(*) AS count FROM editions WHERE published = 0").get().count,
+    4,
+  );
+  assert.equal(await publishDue(db, through, assert.fail, { correctionDate: today.date }), 0);
+});
