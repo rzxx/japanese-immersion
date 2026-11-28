@@ -11,7 +11,9 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.time.LocalDate
 
-internal data class ReadingLibrary(val edition: Edition?, val dates: List<LocalDate>?)
+internal data class ReadingLibrary(val edition: Edition?, val dates: List<LocalDate>?) {
+    val latestDate: LocalDate? get() = dates?.firstOrNull()
+}
 
 internal class EditionStore(context: Context) : SQLiteOpenHelper(context, "editions.db", null, 2) {
     private val language = HelpLanguage.read(context)
@@ -29,14 +31,15 @@ internal class EditionStore(context: Context) : SQLiteOpenHelper(context, "editi
         db.execSQL("CREATE TABLE archive_cache (origin TEXT PRIMARY KEY, document TEXT NOT NULL, etag TEXT)")
     }
 
-    fun today(date: LocalDate): ReadingLibrary {
+    fun latest(fallbackDate: LocalDate): ReadingLibrary {
         val archive = refreshArchive()
-        return ReadingLibrary(open(date, archive?.editions?.get(date)), archive?.editions?.keys?.sortedDescending())
+        val dates = archive?.editions?.keys?.sortedDescending()
+        val date = dates?.firstOrNull() ?: fallbackDate
+        return ReadingLibrary(open(date, archive?.editions?.get(date)), dates)
     }
 
-    fun onDate(date: LocalDate, refresh: Boolean = false): Edition {
-        val archive = if (refresh) refreshArchive() else cachedArchive()?.archive
-        val link = checkNotNull(archive?.editions?.get(date)) { "Edition is absent from the archive: $date" }
+    fun onDate(date: LocalDate): Edition {
+        val link = checkNotNull(cachedArchive()?.archive?.editions?.get(date)) { "Edition is absent from the archive: $date" }
         return checkNotNull(open(date, link)) { "Edition is unavailable for $date" }
     }
 

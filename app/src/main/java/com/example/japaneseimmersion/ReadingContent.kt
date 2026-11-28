@@ -94,7 +94,6 @@ internal fun ReadingScreen(
     help: ReadingHelp?,
     onHelp: (ReadingHelp?) -> Unit,
     actions: @Composable RowScope.() -> Unit,
-    onBack: (() -> Unit)? = null,
 ) {
     val heading = remember(date, language, edition != null, failed) {
         if (edition == null && !failed) ReadingStatusText.LOADING.passage(language)
@@ -159,7 +158,6 @@ internal fun ReadingScreen(
     } else Modifier
     ImmersionScreen(
         title = R.string.daily_reading,
-        onBack = onBack,
         actions = actions,
         titleContent = {
             Passage(

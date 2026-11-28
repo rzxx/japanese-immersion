@@ -9,11 +9,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,11 +26,15 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -47,32 +52,32 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import java.time.LocalDate
 
-internal enum class DailyDestination { READING, ARCHIVE, PAST_READING, KANJI }
+internal enum class DailyDestination { READING, ARCHIVE, KANJI }
 
 @Composable
 internal fun DailyNavigation(
     destinations: List<DailyDestination>,
-    today: LocalDate,
-    pastDate: LocalDate?,
+    date: LocalDate,
+    dates: List<LocalDate>?,
     language: HelpLanguage,
-    library: ReadingLibrary?,
-    past: Edition?,
+    edition: Edition?,
     failed: Boolean,
-    pastFailed: Boolean,
+    kanjiTitle: Int,
     help: ReadingHelp?,
     onHelp: (ReadingHelp?) -> Unit,
     onRetry: () -> Unit,
-    onRetryPast: () -> Unit,
     onKanji: () -> Unit,
     onArchive: () -> Unit,
     onDate: (LocalDate) -> Unit,
@@ -80,17 +85,14 @@ internal fun DailyNavigation(
     onSettings: () -> Unit,
 ) {
     // A retained navigation entry reads the latest edition and help while staying on the same screen.
-    val currentLibrary by rememberUpdatedState(library)
-    val currentPast by rememberUpdatedState(past)
+    val currentEdition by rememberUpdatedState(edition)
+    val archiveDates by rememberUpdatedState(dates)
     val currentHelp by rememberUpdatedState(help)
     val loadFailed by rememberUpdatedState(failed)
-    val pastLoadFailed by rememberUpdatedState(pastFailed)
-    val currentDay by rememberUpdatedState(today)
-    val selectedDay by rememberUpdatedState(pastDate)
+    val selectedDay by rememberUpdatedState(date)
     val clueLanguage by rememberUpdatedState(language)
-    val edition = library?.edition
-    val articleScroll by rememberUpdatedState(key(edition?.date, edition?.revision) { rememberScrollState() })
-    val pastScroll by rememberUpdatedState(key(past?.date, past?.revision) { rememberScrollState() })
+    val currentKanjiTitle by rememberUpdatedState(kanjiTitle)
+    val articleScroll by rememberUpdatedState(key(date, edition?.revision) { rememberScrollState() })
     val archiveScroll = rememberLazyListState()
     NavDisplay(
         backStack = destinations,
@@ -105,68 +107,45 @@ internal fun DailyNavigation(
         entryProvider = { destination ->
             NavEntry(destination) {
                 when (destination) {
-                    DailyDestination.READING, DailyDestination.PAST_READING -> {
-                        val isPast = destination == DailyDestination.PAST_READING
-                        val back = onBack.takeIf { isPast }
-                        val reading = if (isPast) currentPast else currentLibrary?.edition
-                        val failedReading = if (isPast) pastLoadFailed else loadFailed
-                        val retry = if (isPast) onRetryPast else onRetry
-                        val date = if (isPast) selectedDay ?: currentDay else currentDay
+                    DailyDestination.READING -> {
+                        val reading = currentEdition
+                        val readingDate = selectedDay
+                        val readingLanguage = reading?.language ?: clueLanguage
+                        val readingFailed = reading == null && loadFailed
                         val actions: @Composable RowScope.() -> Unit = {
-                            if (!isPast) TextButton(onClick = onArchive, enabled = !currentLibrary?.dates.isNullOrEmpty()) {
-                                Text(stringResource(R.string.archive_action))
+                            IconButton(onClick = onArchive, enabled = !archiveDates.isNullOrEmpty()) {
+                                Icon(painterResource(R.drawable.ic_archive), stringResource(R.string.archive_title))
                             }
-                            TextButton(onClick = onKanji, enabled = reading != null) {
-                                Text(stringResource(R.string.kanji_action))
+                            IconButton(onClick = onKanji, enabled = reading != null) {
+                                Icon(painterResource(R.drawable.ic_kanji), stringResource(currentKanjiTitle))
                             }
-                            if (!isPast) {
-                                IconButton(onClick = onSettings) {
-                                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
-                                }
+                            IconButton(onClick = onSettings) {
+                                Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
                             }
                         }
-                        if (reading == null) {
-                            key(date, failedReading, clueLanguage) {
-                                var statusHelp by remember { mutableStateOf<ReadingHelp?>(null) }
-                                ReadingScreen(
-                                    edition = null,
-                                    date = date,
-                                    language = clueLanguage,
-                                    failed = failedReading,
-                                    onRetry = retry,
-                                    scroll = if (isPast) pastScroll else articleScroll,
-                                    help = statusHelp,
-                                    onHelp = { statusHelp = it },
-                                    actions = actions,
-                                    onBack = back,
-                                )
-                            }
-                        } else {
-                            key(reading.date, reading.revision, reading.language) {
-                                ReadingScreen(
-                                    edition = reading,
-                                    date = reading.date,
-                                    language = reading.language,
-                                    failed = false,
-                                    onRetry = retry,
-                                    scroll = if (isPast) pastScroll else articleScroll,
-                                    help = currentHelp,
-                                    onHelp = onHelp,
-                                    actions = actions,
-                                    onBack = back,
-                                )
-                            }
+                        key(readingDate, reading?.revision, readingLanguage, readingFailed) {
+                            var statusHelp by remember { mutableStateOf<ReadingHelp?>(null) }
+                            ReadingScreen(
+                                edition = reading,
+                                date = readingDate,
+                                language = readingLanguage,
+                                failed = readingFailed,
+                                onRetry = onRetry,
+                                scroll = articleScroll,
+                                help = if (reading == null) statusHelp else currentHelp,
+                                onHelp = if (reading == null) { value -> statusHelp = value } else onHelp,
+                                actions = actions,
+                            )
                         }
                     }
                     DailyDestination.ARCHIVE -> ImmersionScreen(title = R.string.archive_title, onBack = onBack) {
-                        val dates = currentLibrary?.dates
+                        val dates = archiveDates
                         if (dates == null) EditionStatus(loadFailed, onRetry)
-                        else ArchiveContent(dates, archiveScroll, onDate)
+                        else ArchiveContent(dates, selectedDay, archiveScroll, onDate)
                     }
-                    DailyDestination.KANJI -> ImmersionScreen(title = R.string.daily_kanji, onBack = onBack) {
-                        val isPast = DailyDestination.PAST_READING in destinations
-                        val reading = if (isPast) currentPast else currentLibrary?.edition
-                        if (reading == null) EditionStatus(if (isPast) pastLoadFailed else loadFailed, onRetry)
+                    DailyDestination.KANJI -> ImmersionScreen(title = currentKanjiTitle, onBack = onBack) {
+                        val reading = currentEdition
+                        if (reading == null) EditionStatus(loadFailed, onRetry)
                         else KanjiContent(reading.kanji, reading.language)
                     }
                 }
@@ -191,16 +170,49 @@ private fun readerFadeThrough(): ContentTransform {
 @Composable
 private fun ArchiveContent(
     dates: List<LocalDate>,
+    selectedDate: LocalDate,
     scroll: LazyListState,
     onDate: (LocalDate) -> Unit,
 ) {
+    val latestDate = dates.firstOrNull()
+    val colors = MaterialTheme.colorScheme
     LazyColumn(
         state = scroll,
-        modifier = Modifier.widthIn(max = dimensionResource(R.dimen.reader_max_width)).fillMaxWidth(),
+        modifier = Modifier.widthIn(max = dimensionResource(R.dimen.reader_max_width)).fillMaxWidth()
+            .selectableGroup(),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(dates, key = { it.toString() }) { date ->
-            ListItem(modifier = Modifier.clickable { onDate(date) }) {
+            val isLatest = date == latestDate
+            val isSelected = date == selectedDate
+            ListItem(
+                modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onDate(date) },
+                colors = ListItemDefaults.colors(
+                    containerColor = if (isSelected) colors.primaryContainer else colors.surface,
+                    headlineColor = if (isSelected) colors.primary else colors.onSurface,
+                ),
+                trailingContent = if (isLatest || isSelected) {
+                    {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (isSelected) {
+                                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colors.primary)
+                            }
+                            if (isLatest) {
+                                Text(
+                                    stringResource(R.string.latest_edition),
+                                    color = colors.primary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+                } else null,
+            ) {
                 Text(stringResource(R.string.archive_date, date.year, date.monthValue, date.dayOfMonth))
             }
         }

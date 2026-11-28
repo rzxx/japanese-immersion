@@ -6,26 +6,38 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.concurrent.thread
 
 class ReaderActivity : ImmersionActivity() {
-    private val destinations = mutableStateListOf(DailyDestination.READING)
+    private val session by viewModels<ReaderSession> { viewModelFactory { initializer { ReaderSession() } } }
+    private val destinations get() = session.destinations
     private var library by mutableStateOf<ReadingLibrary?>(null)
-    private var past by mutableStateOf<Edition?>(null)
+    private var selectedEdition by mutableStateOf<Edition?>(null)
     private var failed by mutableStateOf(false)
-    private var pastFailed by mutableStateOf(false)
+    private var selectionFailed by mutableStateOf(false)
     private var help by mutableStateOf<ReadingHelp?>(null)
     private var today by mutableStateOf(LocalDate.now(ZoneOffset.UTC))
     private var language by mutableStateOf(HelpLanguage.ENGLISH)
     private var refreshing = false
-    private var pastDate by mutableStateOf<LocalDate?>(null)
-    private var archiveRequest = 0
+    private var selectionRequest = 0
+    private val appLifecycle = object : DefaultLifecycleObserver {
+        override fun onStop(owner: LifecycleOwner) {
+            if (session.selectedDate != null) resetReader()
+        }
+    }
     private val dayChangeHandler = Handler(Looper.getMainLooper())
     private val dayChange = Runnable {
         refreshEdition()
@@ -35,30 +47,25 @@ class ReaderActivity : ImmersionActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         language = HelpLanguage.read(this)
-        if (intent.action != ReadingReminders.OPEN_READING) {
-            savedInstanceState?.getString(PAST_DATE)?.let { pastDate = LocalDate.parse(it) }
-            savedInstanceState?.getStringArrayList(DESTINATIONS)?.forEach {
-                destinations.add(DailyDestination.valueOf(it))
-            }
-        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycle)
         setContent {
             ImmersionTheme {
+                val selectedDate = session.selectedDate
+                val date = selectedDate ?: library?.latestDate ?: library?.edition?.date ?: today
                 DailyNavigation(
                     destinations = destinations,
-                    today = today,
-                    pastDate = pastDate,
+                    date = date,
+                    dates = library?.dates,
                     language = language,
-                    library = library,
-                    past = past,
-                    failed = failed,
-                    pastFailed = pastFailed,
+                    edition = if (selectedDate == null) library?.edition else selectedEdition,
+                    failed = if (selectedDate == null) failed else selectionFailed,
+                    kanjiTitle = if (date == today) R.string.daily_kanji else R.string.edition_kanji,
                     help = help,
                     onHelp = { help = it },
                     onRetry = ::refreshEdition,
-                    onRetryPast = { pastDate?.let { loadPast(it, refresh = true) } },
                     onKanji = ::openKanji,
                     onArchive = ::openArchive,
-                    onDate = ::openPast,
+                    onDate = ::pickEdition,
                     onBack = ::goBack,
                     onSettings = { startActivity(Intent(this, ReminderSettingsActivity::class.java)) },
                 )
@@ -78,6 +85,11 @@ class ReaderActivity : ImmersionActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycle)
+        super.onDestroy()
+    }
+
     private fun scheduleDayChange() {
         val nextMidnight = LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC)
         val delay = nextMidnight.toInstant().toEpochMilli() - System.currentTimeMillis()
@@ -85,23 +97,19 @@ class ReaderActivity : ImmersionActivity() {
     }
 
     private fun refreshEdition() {
-        val requestedDay = LocalDate.now(ZoneOffset.UTC)
-        if (today != requestedDay) {
-            today = requestedDay
-            library = library?.copy(edition = null)
-            if (DailyDestination.PAST_READING !in destinations) help = null
-        }
         if (refreshing) return
+        val requestedDay = LocalDate.now(ZoneOffset.UTC)
+        today = requestedDay
         refreshing = true
         failed = false
         language = HelpLanguage.read(this)
-        val date = pastDate.takeIf { DailyDestination.PAST_READING in destinations }
-        if (date != null && past == null) pastFailed = false
-        val request = archiveRequest
+        val selectedDate = session.selectedDate
+        if (selectedDate != null && selectedEdition == null) selectionFailed = false
+        val request = selectionRequest
         loadEdition(
             read = {
-                val current = today(requestedDay)
-                current to date?.let { runCatching { onDate(it) }.getOrNull() }
+                val current = latest(requestedDay)
+                current to selectedDate?.let { runCatching { onDate(it) }.getOrNull() }
             },
             onFailure = {
                 refreshing = false
@@ -110,30 +118,26 @@ class ReaderActivity : ImmersionActivity() {
                     return@loadEdition
                 }
                 failed = true
-                if (date != null && request == archiveRequest && past == null) pastFailed = true
+                if (selectedDate != null && request == selectionRequest && selectedEdition == null) selectionFailed = true
             },
-        ) { (current, refreshedPast) ->
+        ) { (current, refreshedSelection) ->
             refreshing = false
             if (requestedDay != LocalDate.now(ZoneOffset.UTC) || language != HelpLanguage.read(this)) {
                 refreshEdition()
                 return@loadEdition
             }
-            val showingPast = DailyDestination.PAST_READING in destinations
-            if (!showingPast && library?.edition != current.edition) help = null
+            if (session.selectedDate == null && library?.edition != current.edition) help = null
             library = current
             failed = current.edition == null
-            if (showingPast && date == pastDate && request == archiveRequest) {
-                if (refreshedPast != null && refreshedPast != past) {
-                    help = null
-                    past = refreshedPast
-                }
-                pastFailed = past == null
+            if (selectedDate != null && request == selectionRequest) {
+                refreshedSelection?.let(::showSelectedEdition)
+                selectionFailed = selectedEdition == null
             }
         }
     }
 
     private fun openKanji() {
-        if (destinations.last() != DailyDestination.KANJI) destinations.add(DailyDestination.KANJI)
+        if (destinations.last() == DailyDestination.READING) destinations.add(DailyDestination.KANJI)
     }
 
     private fun openArchive() {
@@ -142,55 +146,62 @@ class ReaderActivity : ImmersionActivity() {
         refreshEdition()
     }
 
-    private fun openPast(date: LocalDate) {
+    private fun pickEdition(date: LocalDate) {
         if (destinations.last() != DailyDestination.ARCHIVE) return
-        help = null
-        past = null
-        pastDate = date
-        destinations.add(DailyDestination.PAST_READING)
-        loadPast(date)
+        selectEdition(date.takeUnless { it == library?.latestDate })
+        goBack()
     }
 
-    private fun loadPast(date: LocalDate, refresh: Boolean = false) {
-        val request = ++archiveRequest
-        pastFailed = false
+    private fun selectEdition(date: LocalDate?) {
+        if (date == session.selectedDate) return
+        session.selectedDate = date
+        selectionRequest++
+        help = null
+        selectedEdition = null
+        selectionFailed = false
+        if (date != null) loadSelectedEdition(date)
+    }
+
+    private fun loadSelectedEdition(date: LocalDate) {
+        val request = selectionRequest
         loadEdition(
-            read = { onDate(date, refresh = refresh) },
-            onFailure = { if (archiveRequest == request) pastFailed = true },
+            read = { onDate(date) },
+            onFailure = { if (request == selectionRequest && selectedEdition == null) selectionFailed = true },
         ) { edition ->
-            if (archiveRequest != request) return@loadEdition
+            if (request != selectionRequest) return@loadEdition
             if (edition.language != HelpLanguage.read(this)) {
-                loadPast(date)
+                loadSelectedEdition(date)
                 return@loadEdition
             }
-            past = edition
+            showSelectedEdition(edition)
         }
+    }
+
+    private fun showSelectedEdition(edition: Edition) {
+        val current = selectedEdition
+        if (current?.language == edition.language && current.revision > edition.revision) return
+        if (current != edition) help = null
+        selectedEdition = edition
+        selectionFailed = false
     }
 
     private fun goBack() {
-        if (destinations.size <= 1) return
-        when (destinations.removeAt(destinations.lastIndex)) {
-            DailyDestination.PAST_READING -> {
-                archiveRequest++
-                help = null
-            }
-            else -> Unit
-        }
+        if (destinations.size > 1) destinations.removeAt(destinations.lastIndex)
+    }
+
+    private fun resetReader() {
+        selectEdition(null)
+        help = null
+        goBack()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.action == ReadingReminders.OPEN_READING) {
-            while (destinations.size > 1) goBack()
+            resetReader()
             refreshEdition()
         }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString(PAST_DATE, pastDate?.toString())
-        outState.putStringArrayList(DESTINATIONS, ArrayList(destinations.drop(1).map { it.name }))
-        super.onSaveInstanceState(outState)
     }
 
     private fun removeOldShortcut() {
@@ -201,8 +212,8 @@ class ReaderActivity : ImmersionActivity() {
         }
     }
 
-    private companion object {
-        const val DESTINATIONS = "destinations"
-        const val PAST_DATE = "past_date"
+    private class ReaderSession : ViewModel() {
+        val destinations = mutableStateListOf(DailyDestination.READING)
+        var selectedDate by mutableStateOf<LocalDate?>(null)
     }
 }

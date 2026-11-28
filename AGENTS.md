@@ -2,6 +2,8 @@
 
 Each edition is a short Japanese piece plus a daily kanji. A beginner can enter with little vocabulary and work out the piece through word lookups and relationships in the text.
 
+Use familiar icons, grouping, and visible selection states so beginners can navigate without reading every Japanese label.
+
 Save each piece as `content/YYYY-MM-DD.json` using its edition date. The app builds the tappable heading from that date.
 
 Keep Japanese text, readings, and clue spans shared. Use `{"en":"…","ru":"…"}` for localized meanings, translations, and relationship text. For a connector without a highlight, use `{"text":{"en":"…","ru":"…"}}`. Plain strings are English defaults. Translate a relationship as a whole, keeping the same marked roles. Review both languages for spoilers.
@@ -36,5 +38,5 @@ Keep Japanese text, readings, and clue spans shared. Use `{"en":"…","ru":"…"
 
 - Use `pnpm db:queue --date YYYY-MM-DD --remote` from `worker` to queue a verified edition in the configured live D1 database. The default release is midnight UTC on the edition date. Use `--release-at` with an ISO timestamp to set when it becomes eligible. It ships on the next scheduled run at or after that time. Omit `--remote` for local D1.
 - The private publisher runs daily at midnight UTC. It deploys the new edition and updated archive together. Keep an existing revision's file immutable and increment the revision for any correction.
-- Keep future drafts in `content` and D1. Android gets editions from the public archive and saves opened days in its local cache. The home screen uses the current UTC date, matching the release schedule.
+- Keep future drafts in `content` and D1. Android gets editions from the public archive and saves opened days in its local cache. The reader defaults to the latest published edition. The release schedule uses UTC.
 - For initial Cloudflare setup, create D1 and set its ID, your account ID, and the public Worker name in the publisher configuration. Apply the migrations and queue the initial editions. Run `pnpm public:prepare` to build the public archive from published D1 rows and deploy `wrangler.public.jsonc` once to establish the public URL. Add the deploy API token as the `CLOUDFLARE_API_TOKEN` Worker secret, then deploy the publisher configuration. Set Android's `editionApiUrl` to the public origin. For a local preview, queue editions without `--remote`, then run `pnpm dev:public` to serve editions due as of the local clock.

@@ -21,12 +21,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,8 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.LocalTime
 
@@ -97,41 +103,57 @@ class ReminderSettingsActivity : ImmersionActivity() {
         }
         Column(
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.reader_max_width)).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(horizontal = dimensionResource(R.dimen.reader_margin)),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = dimensionResource(R.dimen.reader_margin), vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { showHelpLanguage = true },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(R.string.help_language))
-                Text(helpLanguageOverride?.label ?: systemLanguageLabel, color = MaterialTheme.colorScheme.primary)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                    .toggleable(value = reminders.enabled, role = Role.Switch, onValueChange = toggle),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(R.string.daily_reminder))
-                Switch(checked = reminders.enabled, onCheckedChange = null)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { showTimeInput = true },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(R.string.reminder_time))
-                Text(reminders.time.toString(), color = MaterialTheme.colorScheme.primary)
-            }
-            if (canNotify && reminders.enabled) {
-                TextButton(onClick = { ReadingReminders.notify(this@ReminderSettingsActivity) }) {
-                    Text(stringResource(R.string.test_reminder))
+            SettingsSection(title = R.string.hints, icon = R.drawable.ic_hint) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .clickable { showHelpLanguage = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(stringResource(R.string.help_language))
+                    Text(
+                        helpLanguageOverride?.label ?: systemLanguageLabel,
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
-            } else if (!canNotify && (permissionRequested || reminders.enabled)) {
-                TextButton(onClick = ::openNotificationSettings) { Text(stringResource(R.string.notification_settings)) }
+            }
+            SettingsSection(title = R.string.notifications, icon = R.drawable.ic_notifications) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        .toggleable(value = reminders.enabled, role = Role.Switch, onValueChange = toggle)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(stringResource(R.string.daily_reminder), modifier = Modifier.weight(1f))
+                    Switch(checked = reminders.enabled, onCheckedChange = null)
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .clickable { showTimeInput = true }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(stringResource(R.string.reminder_time), modifier = Modifier.weight(1f))
+                    Text(reminders.time.toString(), color = MaterialTheme.colorScheme.primary)
+                }
+                if (canNotify && reminders.enabled) {
+                    TextButton(
+                        onClick = { ReadingReminders.notify(this@ReminderSettingsActivity) },
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    ) {
+                        Text(stringResource(R.string.test_reminder))
+                    }
+                } else if (!canNotify && (permissionRequested || reminders.enabled)) {
+                    TextButton(onClick = ::openNotificationSettings, modifier = Modifier.padding(horizontal = 4.dp)) {
+                        Text(stringResource(R.string.notification_settings))
+                    }
+                }
             }
         }
         if (showHelpLanguage) {
@@ -195,5 +217,33 @@ class ReminderSettingsActivity : ImmersionActivity() {
 
     private companion object {
         const val PERMISSION_REQUESTED = "permission_requested"
+    }
+}
+
+@Composable
+private fun SettingsSection(title: Int, icon: Int, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainerHigh,
+        contentColor = colors.onSurface,
+    ) {
+        Column(Modifier.padding(bottom = 4.dp)) {
+            Row(
+                modifier = Modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(painterResource(icon), contentDescription = null, tint = colors.primary)
+                Text(
+                    stringResource(title),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.primary,
+                )
+            }
+            content()
+        }
     }
 }

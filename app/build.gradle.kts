@@ -37,5 +37,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.0")
     implementation("androidx.navigation3:navigation3-ui:1.2.2")
 }
