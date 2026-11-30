@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -16,18 +18,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -37,10 +40,17 @@ internal data class Clue(
     val title: String,
     val highlights: Map<Int, SpanStyle>,
     val body: AnnotatedString? = null,
-    val action: (() -> Unit)? = null,
-    val actionLabel: Int? = null,
+    val action: ClueAction? = null,
     val choices: List<ClueChoice> = emptyList(),
     val reading: String = "",
+    val icon: Int? = null,
+)
+
+internal data class ClueAction(
+    val icon: Int,
+    val label: Int,
+    val enabled: Boolean = true,
+    val select: () -> Unit,
 )
 
 internal data class ClueChoice(val word: String, val color: Color, val select: () -> Unit)
@@ -48,9 +58,10 @@ internal data class ClueChoice(val word: String, val color: Color, val select: (
 @Composable
 internal fun describeClue(
     sentence: Sentence,
-    help: ReadingHelp,
+    help: ReadingHelp.Passage,
     tapWord: (ReadingPosition) -> Unit,
     onHelp: (ReadingHelp?) -> Unit,
+    replaceSentence: (Int, Boolean) -> Unit,
 ): Clue {
     val position = help.position
     val selected = SpanStyle(
@@ -78,7 +89,7 @@ internal fun describeClue(
                 reading = lookup.reading,
                 highlights = mapOf(position.part to selected),
                 body = AnnotatedString(lookup.meaning),
-                action = next?.let { { onHelp(it) } },
+                action = next?.let { ClueAction(R.drawable.ic_connection, R.string.connections) { onHelp(it) } },
             )
         }
         is ReadingHelp.Choose -> {
@@ -112,23 +123,59 @@ internal fun describeClue(
             }
             Clue(stringResource(R.string.connections), highlights + (position.part to selected), body)
         }
-        is ReadingHelp.Translation -> Clue(
+        is ReadingHelp.Translate -> Clue(
+            title = stringResource(R.string.translate_sentence_prompt),
+            highlights = sentence.parts.indices.associateWith { SpanStyle(background = selected.background) },
+            action = ClueAction(R.drawable.ic_translate, R.string.reveal_translation) {
+                replaceSentence(checkNotNull(position.sentence), true)
+            },
+        )
+        is ReadingHelp.Original -> Clue(
+            title = stringResource(R.string.restore_sentence_prompt),
+            highlights = emptyMap(),
+            action = ClueAction(R.drawable.ic_restore, R.string.restore_sentence) {
+                replaceSentence(checkNotNull(position.sentence), false)
+            },
+        )
+        is ReadingHelp.InterfaceTranslation -> Clue(
             title = stringResource(when {
                 help.revealed -> R.string.translation
-                position.sentence == null -> R.string.this_title
-                else -> R.string.sentence
+                position.sentence == null -> R.string.translate_heading_prompt
+                else -> R.string.translate_sentence_prompt
             }),
             highlights = sentence.parts.indices.associateWith { SpanStyle(background = selected.background) },
             body = if (help.revealed) AnnotatedString(sentence.translation) else null,
-            action = if (help.revealed) null else { { onHelp(help.copy(revealed = true)) } },
-            actionLabel = R.string.reveal_translation,
+            action = if (help.revealed) null else ClueAction(R.drawable.ic_translate, R.string.reveal_translation) {
+                onHelp(help.copy(revealed = true))
+            },
         )
     }
 }
 
 @Composable
+internal fun describeCompletionClue(restoreEnabled: Boolean, onRestore: () -> Unit): Clue {
+    return Clue(
+        title = stringResource(R.string.reading_completed),
+        highlights = emptyMap(),
+        body = AnnotatedString(stringResource(R.string.restore_piece_description)),
+        icon = R.drawable.ic_check,
+        action = ClueAction(R.drawable.ic_restore, R.string.restore_piece, restoreEnabled, onRestore),
+    )
+}
+
+@Composable
 internal fun ClueContent(clue: Clue, help: ReadingHelp, language: HelpLanguage) {
     val japanese = LocaleList("ja-JP")
+    val completed = help == ReadingHelp.Completed
+    val lineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+    val headingStyle = MaterialTheme.typography.headlineSmall.copy(
+        fontWeight = FontWeight.Medium, localeList = japanese, lineHeightStyle = lineHeight,
+    )
+    val readingStyle = MaterialTheme.typography.labelLarge.copy(localeList = japanese, lineHeightStyle = lineHeight)
+    val headingCenter = with(LocalDensity.current) {
+        val readingHeight = if (clue.reading.isEmpty()) 0 else readingStyle.lineHeight.roundToPx()
+        readingHeight + headingStyle.lineHeight.roundToPx() / 2
+    }
     key(help) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -138,28 +185,36 @@ internal fun ClueContent(clue: Clue, help: ReadingHelp, language: HelpLanguage) 
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
             ) {
-                Column(Modifier.weight(1f).padding(top = 2.dp)) {
+                if (clue.icon != null) {
+                    Icon(
+                        painterResource(clue.icon), contentDescription = null,
+                        // Align the visible checkmark with the ink of the Japanese heading.
+                        modifier = Modifier.alignBy { it.measuredHeight / 2 }
+                            .offset(y = if (completed) 3.dp else 0.dp).size(24.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Column(Modifier.weight(1f).alignBy { headingCenter }) {
                     if (clue.reading.isNotEmpty()) {
                         Text(
                             clue.reading,
-                            style = MaterialTheme.typography.labelLarge.copy(localeList = japanese),
+                            style = readingStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text(
-                        clue.title,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Medium, localeList = japanese,
-                        ),
-                    )
+                    Text(clue.title, style = headingStyle)
                 }
-                if (clue.action != null && clue.actionLabel == null) {
-                    FilledTonalIconButton(onClick = clue.action) {
+                if (clue.action != null) {
+                    FilledTonalIconButton(
+                        onClick = clue.action.select,
+                        enabled = clue.action.enabled,
+                        modifier = Modifier.alignBy { it.measuredHeight / 2 }
+                            .offset(y = if (completed) 2.25.dp else 0.dp),
+                    ) {
                         Icon(
-                            painterResource(R.drawable.ic_connection),
-                            contentDescription = stringResource(R.string.connections),
+                            painterResource(clue.action.icon),
+                            contentDescription = stringResource(clue.action.label),
                         )
                     }
                 }
@@ -168,7 +223,8 @@ internal fun ClueContent(clue: Clue, help: ReadingHelp, language: HelpLanguage) 
                 Text(
                     clue.body,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 18.sp, lineHeight = 26.sp, localeList = LocaleList(language.tag),
+                        fontSize = 18.sp, lineHeight = 26.sp,
+                        localeList = if (completed) japanese else LocaleList(language.tag),
                     ),
                 )
             }
@@ -183,9 +239,6 @@ internal fun ClueContent(clue: Clue, help: ReadingHelp, language: HelpLanguage) 
                         ) { Text(choice.word) }
                     }
                 }
-            }
-            if (clue.action != null && clue.actionLabel != null) {
-                TextButton(onClick = clue.action) { Text(stringResource(clue.actionLabel)) }
             }
         }
     }

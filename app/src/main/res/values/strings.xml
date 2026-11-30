@@ -21,10 +21,15 @@
     <string name="test_reminder">テスト通知</string>
     <string name="notification_settings">通知の許可を確認</string>
     <string name="connections">つながり</string>
-    <string name="sentence">この文</string>
-    <string name="this_title">この見出し</string>
+    <string name="translate_sentence_prompt">この文を訳しますか？</string>
+    <string name="translate_heading_prompt">見出しを訳しますか？</string>
     <string name="reveal_translation">訳を表示</string>
     <string name="translation">訳</string>
+    <string name="restore_sentence_prompt">日本語に戻しますか？</string>
+    <string name="restore_sentence">この文を日本語に戻す</string>
+    <string name="reading_completed">読了おめでとう！</string>
+    <string name="restore_piece_description">読みもの全体を日本語に戻せます。</string>
+    <string name="restore_piece">全文を日本語に戻す</string>
     <string name="kanji_examples">例</string>
     <string name="kanji_kun">訓読み · Kun’yomi</string>
     <string name="kanji_on">音読み · On’yomi</string>

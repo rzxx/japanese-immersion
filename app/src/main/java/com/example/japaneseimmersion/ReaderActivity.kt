@@ -36,6 +36,10 @@ class ReaderActivity : ImmersionActivity() {
     private val appLifecycle = object : DefaultLifecycleObserver {
         override fun onStop(owner: LifecycleOwner) {
             if (session.selectedDate != null) resetReader()
+            else if (session.translations != null) {
+                session.translations = null
+                help = null
+            }
         }
     }
     private val dayChangeHandler = Handler(Looper.getMainLooper())
@@ -52,16 +56,26 @@ class ReaderActivity : ImmersionActivity() {
             ImmersionTheme {
                 val selectedDate = session.selectedDate
                 val date = selectedDate ?: library?.latestDate ?: library?.edition?.date ?: today
+                val edition = if (selectedDate == null) library?.edition else selectedEdition
                 DailyNavigation(
                     destinations = destinations,
                     date = date,
                     dates = library?.dates,
                     language = language,
-                    edition = if (selectedDate == null) library?.edition else selectedEdition,
+                    edition = edition,
                     failed = if (selectedDate == null) failed else selectionFailed,
                     kanjiTitle = if (date == today) R.string.daily_kanji else R.string.edition_kanji,
                     help = help,
                     onHelp = { help = it },
+                    translatedSentences = session.translations?.takeIf { edition != null && it.matches(edition) }
+                        ?.sentences.orEmpty(),
+                    onTranslatedSentences = { sentences ->
+                        if (edition != null) {
+                            session.translations = sentences.takeIf { it.isNotEmpty() }?.let {
+                                SentenceTranslations(edition.date, edition.revision, it)
+                            }
+                        }
+                    },
                     onRetry = ::refreshEdition,
                     onKanji = ::openKanji,
                     onArchive = ::openArchive,
@@ -126,7 +140,10 @@ class ReaderActivity : ImmersionActivity() {
                 refreshEdition()
                 return@loadEdition
             }
-            if (session.selectedDate == null && library?.edition != current.edition) help = null
+            if (session.selectedDate == null) {
+                if (library?.edition != current.edition) help = null
+                current.edition?.let(::discardOldTranslations)
+            }
             library = current
             failed = current.edition == null
             if (selectedDate != null && request == selectionRequest) {
@@ -155,6 +172,7 @@ class ReaderActivity : ImmersionActivity() {
     private fun selectEdition(date: LocalDate?) {
         if (date == session.selectedDate) return
         session.selectedDate = date
+        session.translations = null
         selectionRequest++
         help = null
         selectedEdition = null
@@ -181,6 +199,7 @@ class ReaderActivity : ImmersionActivity() {
         val current = selectedEdition
         if (current?.language == edition.language && current.revision > edition.revision) return
         if (current != edition) help = null
+        discardOldTranslations(edition)
         selectedEdition = edition
         selectionFailed = false
     }
@@ -191,8 +210,13 @@ class ReaderActivity : ImmersionActivity() {
 
     private fun resetReader() {
         selectEdition(null)
+        session.translations = null
         help = null
         goBack()
+    }
+
+    private fun discardOldTranslations(edition: Edition) {
+        if (session.translations?.matches(edition) == false) session.translations = null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -215,5 +239,10 @@ class ReaderActivity : ImmersionActivity() {
     private class ReaderSession : ViewModel() {
         val destinations = mutableStateListOf(DailyDestination.READING)
         var selectedDate by mutableStateOf<LocalDate?>(null)
+        var translations by mutableStateOf<SentenceTranslations?>(null)
+    }
+
+    private data class SentenceTranslations(val date: LocalDate, val revision: Int, val sentences: Set<Int>) {
+        fun matches(edition: Edition): Boolean = date == edition.date && revision == edition.revision
     }
 }

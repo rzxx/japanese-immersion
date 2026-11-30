@@ -77,6 +77,8 @@ internal fun DailyNavigation(
     kanjiTitle: Int,
     help: ReadingHelp?,
     onHelp: (ReadingHelp?) -> Unit,
+    translatedSentences: Set<Int>,
+    onTranslatedSentences: (Set<Int>) -> Unit,
     onRetry: () -> Unit,
     onKanji: () -> Unit,
     onArchive: () -> Unit,
@@ -88,6 +90,8 @@ internal fun DailyNavigation(
     val currentEdition by rememberUpdatedState(edition)
     val archiveDates by rememberUpdatedState(dates)
     val currentHelp by rememberUpdatedState(help)
+    val currentTranslations by rememberUpdatedState(translatedSentences)
+    val updateTranslations by rememberUpdatedState(onTranslatedSentences)
     val loadFailed by rememberUpdatedState(failed)
     val selectedDay by rememberUpdatedState(date)
     val clueLanguage by rememberUpdatedState(language)
@@ -134,6 +138,9 @@ internal fun DailyNavigation(
                                 scroll = articleScroll,
                                 help = if (reading == null) statusHelp else currentHelp,
                                 onHelp = if (reading == null) { value -> statusHelp = value } else onHelp,
+                                translatedSentences = currentTranslations,
+                                onTranslatedSentences = { updateTranslations(it) },
+                                active = destinations.lastOrNull() == DailyDestination.READING,
                                 actions = actions,
                             )
                         }
@@ -238,9 +245,11 @@ internal fun ImmersionScreen(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     titleContent: @Composable () -> Unit = { Text(stringResource(title)) },
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Scaffold(
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
