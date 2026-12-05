@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { validateEdition } from "./validate-content.mjs";
 
 const sample = JSON.parse(
-  readFileSync(new URL("../../content/2026-11-26.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../test/fixtures/sample-edition.json", import.meta.url), "utf8"),
 );
 
 test("structural clues and ordinary dictionary meanings pass", () => {
@@ -13,21 +13,20 @@ test("structural clues and ordinary dictionary meanings pass", () => {
 
 test("rejects a direction that adds no relationship", () => {
   const edition = structuredClone(sample);
-  edition.sentences[0].connections[0].push(
-    " Follow the sentence to ",
-    { text: "the verb after the quote", parts: [9] },
-    ".",
-  );
+  edition.sentences[0].connections[0][1].text = {
+    en: ". Follow the sentence to ",
+    ru: ". Найдите ",
+  };
   assert.throws(() => validateEdition(edition, "sample"), /explain a relationship/);
 });
 
 test("rejects giving away the verb meaning in the particle clue", () => {
   const edition = structuredClone(sample);
-  const clause = edition.sentences[0].connections[2];
-  clause.find((fragment) => fragment.parts?.includes(6)).text.en = "the action to fix it";
+  const clause = edition.sentences[0].connections[0];
+  clause.find((fragment) => fragment.parts?.includes(2)).text.en = "the action to drink it";
   assert.throws(
     () => validateEdition(edition, "sample"),
-    /reveals the dictionary meaning of 直して/,
+    /reveals the dictionary meaning of 飲んだ/,
   );
 });
 
@@ -69,13 +68,13 @@ test("keeps each color bound to a distinct real span", () => {
   const role = edition.sentences[0].connections[0][0];
   role.parts = [99];
   assert.throws(() => validateEdition(edition, "sample"), /invalid part index/);
-  role.parts = [0];
+  role.parts = [2];
   assert.throws(() => validateEdition(edition, "sample"), /only one color/);
 });
 
 test("keeps kana-only words tappable", () => {
   const edition = structuredClone(sample);
-  delete edition.sentences[0].parts[3].lookup;
+  delete edition.sentences[0].parts[1].lookup;
   assert.throws(() => validateEdition(edition, "sample"), /first-tap dictionary meaning/);
 });
 

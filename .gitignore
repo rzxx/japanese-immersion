@@ -1,0 +1,48 @@
+# Generated files and local credentials
+# Patterns without a leading slash match at any depth.
+# =============================================================================
+
+# --- Gradle ---
+.gradle/
+build/
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# --- Android ---
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+*.stackdump
+
+# --- Signing / secrets (never commit these) ---
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# --- IntelliJ / Android Studio ---
+*.iml
+.idea/
+
+# --- Kotlin ---
+.kotlin/
+
+# --- OS junk ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local edition drafts and generated/static assets
+/content/
+node_modules/
+.wrangler/
+dist/
+.env
+.env.*
+!.env.example
+.dev.vars*

@@ -183,7 +183,9 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  infra:
     devDependencies:
       oxfmt:
         specifier: 0.80.0

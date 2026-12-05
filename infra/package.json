@@ -2,7 +2,6 @@
   "name": "japanese-immersion-worker",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "dev": "wrangler dev --ip 127.0.0.1",
     "public:prepare": "node scripts/prepare-public.mjs",

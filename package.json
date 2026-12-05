@@ -1,0 +1,12 @@
+{
+  "name": "japanese-immersion",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "check": "pnpm --filter japanese-immersion-worker check",
+    "validate:content": "pnpm --filter japanese-immersion-worker validate:content"
+  }
+}

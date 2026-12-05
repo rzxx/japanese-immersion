@@ -1,3 +1,7 @@
+packages:
+  - infra
+  - web
+
 allowBuilds:
   esbuild: true
   sharp: true

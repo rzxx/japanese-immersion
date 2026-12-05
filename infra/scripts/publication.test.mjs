@@ -5,10 +5,10 @@ import { test } from "node:test";
 import { publishDue } from "../src/publication.ts";
 import { assetHeaders, deployAssets } from "../src/static-assets.ts";
 
-const olderDocument = readFileSync(
-  new URL("../../content/2026-11-26.json", import.meta.url),
-  "utf8",
+const sample = JSON.parse(
+  readFileSync(new URL("../test/fixtures/sample-edition.json", import.meta.url), "utf8"),
 );
+const olderDocument = JSON.stringify({ ...sample, date: "2026-11-26" });
 const olderPath = `/editions/2026-11-26.r${JSON.parse(olderDocument).revision}.json`;
 
 function setup() {
@@ -124,9 +124,7 @@ function cloudflare() {
 }
 
 const day = Date.parse("2026-11-27T00:00:00Z") / 1000;
-const today = JSON.parse(
-  readFileSync(new URL("../../content/2026-11-27.json", import.meta.url), "utf8"),
-);
+const today = { ...sample, date: "2026-11-27" };
 const todayPath = `/editions/${today.date}.r${today.revision}.json`;
 
 function writePreview(name, live) {
@@ -155,7 +153,7 @@ test("publishes released days, then moves a corrected day to an immutable revisi
 
   const corrected = structuredClone(today);
   corrected.revision++;
-  corrected.sentences[0].parts[0].lookup.meaning.en = "A notification or alert.";
+  corrected.sentences[0].parts[0].lookup.meaning.en = "Drinking water.";
   queue(corrected, "2026-11-27T02:00:00Z");
   assert.equal(await publishDue(db, day + 3600, assert.fail), 0);
   assert.equal(await publishDue(db, day + 2 * 3600, target.deploy), 1);

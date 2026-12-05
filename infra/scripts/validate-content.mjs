@@ -221,12 +221,19 @@ function validatePassage(sentence, at) {
   }
 }
 
-export function readEditions() {
-  const files = readdirSync(contentDirectory, { withFileTypes: true })
+export function readEditions({ allowEmpty = false } = {}) {
+  let entries;
+  try {
+    entries = readdirSync(contentDirectory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    entries = [];
+  }
+  const files = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
     .map((entry) => entry.name)
     .sort();
-  expect(files.length > 0, "content", "expected an edition file");
+  expect(allowEmpty || files.length > 0, "content", "expected an edition file in content/");
   return files.map((file) => {
     const edition = JSON.parse(readFileSync(new URL(file, contentDirectory), "utf8"));
     validateEdition(edition, file);
@@ -236,5 +243,8 @@ export function readEditions() {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  console.log(`Validated ${readEditions().length} edition file(s).`);
+  const count = readEditions({ allowEmpty: true }).length;
+  console.log(
+    count ? `Validated ${count} edition file(s).` : "No local edition drafts to validate.",
+  );
 }

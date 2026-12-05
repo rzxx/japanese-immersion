@@ -1,0 +1,62 @@
+{
+  "date": "2000-01-01",
+  "revision": 1,
+  "kanji": {
+    "character": "水",
+    "study": {
+      "meaning": { "en": "Water", "ru": "Вода" },
+      "kun": ["みず"],
+      "on": ["スイ"],
+      "strokes": 4
+    },
+    "examples": [
+      {
+        "word": "水",
+        "reading": "みず",
+        "meaning": { "en": "Water", "ru": "Вода" },
+        "type": "kun"
+      },
+      {
+        "word": "水曜日",
+        "reading": "すいようび",
+        "meaning": { "en": "Wednesday", "ru": "Среда" },
+        "type": "on"
+      }
+    ]
+  },
+  "sentences": [
+    {
+      "parts": [
+        {
+          "text": "水",
+          "lookup": { "reading": "みず", "meaning": { "en": "Water.", "ru": "Вода." } }
+        },
+        {
+          "text": "を",
+          "lookup": {
+            "meaning": { "en": "Direct object marker.", "ru": "Показатель прямого дополнения." }
+          }
+        },
+        {
+          "text": "飲んだ",
+          "lookup": {
+            "reading": "のんだ",
+            "meaning": { "en": "To drink · past form of 飲む.", "ru": "Пить · прошедшее время от 飲む." }
+          }
+        },
+        { "text": "。" }
+      ],
+      "connections": [
+        [
+          { "text": { "en": "This particle", "ru": "Эта частица" }, "parts": [1] },
+          { "text": { "en": " marks ", "ru": " выделяет " } },
+          { "text": { "en": "what is affected", "ru": "то, на что направлено действие" }, "parts": [0] },
+          { "text": { "en": " by ", "ru": " — " } },
+          { "text": { "en": "the action that follows", "ru": "действие названо дальше" }, "parts": [2] },
+          "."
+        ]
+      ],
+      "translation": { "en": "I drank water.", "ru": "Я выпил воду." }
+    }
+  ]
+}
