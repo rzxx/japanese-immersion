@@ -3,6 +3,14 @@
   "name": "japanese-immersion-web",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-26",
+  "preview_urls": false,
+  "ratelimits": [
+    {
+      "name": "PROGRESS_LIMIT",
+      "namespace_id": "47821",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",

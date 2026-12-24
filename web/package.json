@@ -6,7 +6,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "check": "tsc --noEmit && node --test test/*.test.ts",
-    "test:browser": "playwright test",
+    "test:browser": "pnpm build && playwright test",
     "db:migrate:local": "wrangler d1 migrations apply PROGRESS --local",
     "dev:worker": "wrangler dev --ip 127.0.0.1",
     "deploy": "pnpm build && wrangler deploy"

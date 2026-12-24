@@ -5,14 +5,17 @@ type Statement = {
   all<T>(): Promise<{ results: T[] }>
   run(): Promise<unknown>
 }
-type Env = { PROGRESS?: { prepare(query: string): Statement } }
+type Env = {
+  PROGRESS?: { prepare(query: string): Statement }
+  PROGRESS_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> }
+}
 
 function reply(body: unknown, status = 200, extraHeaders?: Record<string, string>) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...extraHeaders } })
 }
 
 async function uploadedDates(request: Request): Promise<string[] | null> {
-  if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json') || !request.body) return null
+  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json' || !request.body) return null
   const reader = request.body.getReader()
   const decoder = new TextDecoder()
   let length = 0
@@ -48,9 +51,13 @@ export default {
     const key = authorization?.startsWith('Bearer ') && authorization.slice('Bearer '.length)
     if (!isSyncKey(key)) return reply({ error: 'Invalid authorization' }, 401)
     if (!env.PROGRESS) return reply({ error: 'Sync unavailable' }, 503)
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
-    const keyHash = hex(new Uint8Array(digest))
     try {
+      // Recovery keys are generated on the client, so rotating keys must not bypass this limit.
+      const client = request.headers.get('CF-Connecting-IP') ?? 'local'
+      const { success } = await env.PROGRESS_LIMIT.limit({ key: client })
+      if (!success) return reply({ error: 'Try again later' }, 429, { 'Retry-After': '60' })
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
+      const keyHash = hex(new Uint8Array(digest))
       if (request.method === 'GET') {
         const { results } = await env.PROGRESS.prepare(
           'SELECT edition_date FROM completions WHERE key_hash = ? ORDER BY edition_date',

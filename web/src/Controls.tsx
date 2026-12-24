@@ -149,7 +149,7 @@ function SyncSettings({ language, progress }: { language: Language; progress: Pr
         <Button className={textButton} onClick={() => { setInvalid(false); progress.connect(null) }}>{copy.disconnect}</Button>
       </div>
     </> : <>
-      <form className="flex w-full flex-wrap gap-2" onSubmit={connect}>
+      <form method="post" className="flex w-full flex-wrap gap-2" onSubmit={connect}>
         <label className="sr-only" htmlFor="sync-key">{copy.key}</label>
         <Input className={formField} id="sync-key" name="key" placeholder={copy.key} type="password" autoComplete="off" required
           spellCheck={false} aria-invalid={invalid || undefined} aria-describedby={invalid ? 'sync-key-error' : undefined}
