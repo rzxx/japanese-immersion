@@ -6,7 +6,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "check": "pnpm --filter japanese-immersion-worker check",
+    "check": "pnpm --filter japanese-immersion-worker check && pnpm --filter japanese-immersion-web check",
     "validate:content": "pnpm --filter japanese-immersion-worker validate:content"
   }
 }

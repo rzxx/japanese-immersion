@@ -1,8 +1,34 @@
-# Web reader
+# 日本語にひたる on the web
 
-Reserved for the browser rewrite. Suggested starting point: a Vite client app on a separate Cloudflare Workers Static Assets deployment, with no server-side rendering or database of its own.
+Run `pnpm install` at the repository root, then run these commands from `web/`.
 
-- Fetch the existing [archive](https://japanese-immersion.rzxx.workers.dev/archive.json) at runtime. It exposes `latest` and an `editions` map from ISO dates to revisioned paths like `/editions/2026-11-26.r7.json`. Resolve the paths against the feed origin, not the web origin.
-- Revalidate the archive; immutable edition URLs can be cached. The data Worker sets cross-origin read headers. Let the browser handle HTTP revalidation unless custom conditional requests are needed and verified.
-- Keep edition authoring and publishing in `infra/`. The publisher replaces the public data Worker's entire asset set, so deploy the reader to a different Worker. Never bundle local `content/` into the site.
-- Reader, archive, kanji, hints and browser-local progress can start client-side. Evaluate offline reads and background reminders separately; don't promise Android's exact reminder behavior from a static site.
+```sh
+pnpm dev
+pnpm check
+pnpm exec playwright install chromium
+pnpm test:browser
+```
+
+The Vite app opens the latest [published reading](https://japanese-immersion.rzxx.workers.dev/archive.json) at `/`. Each date has a shareable `/read/YYYY-MM-DD` URL and a `/read/YYYY-MM-DD/kanji` page. The archive is at `/archive`. `VITE_EDITION_FEED` can point at a different feed origin when developing against the local publisher. The archive is revalidated over HTTP, and opened editions are cached by their full revisioned URL. The tests use the shared synthetic fixture and run without production credentials or edition drafts.
+
+Tailwind styles the reader using the Android app's palette and layout. Vercel UI SDK handles the dialogs, clue sheets, and responsive language select. The first reading includes a spotlight tutorial on the actual passage. Replay it from Settings. UI SDK's usage docs are in `node_modules/@ui-sdk/react/docs/llms.txt`.
+
+Inter is self-hosted from the [official Inter v4.1 release](https://github.com/rsms/inter/releases/tag/v4.1). The app uses the tagged `docs/font-files/InterVariable.woff2` file and Noto Sans JP for Japanese glyphs. Both font notices ship at `/font-licenses.txt`.
+
+The header, Settings and language menu use the Japanese text in [src/uiText.ts](src/uiText.ts). Vite automatically builds the inline Noto Sans JP subsets from those same strings, using Regular for `uiLabels` and SemiBold for `uiEmphasis`. The header uses both faces, so opening Settings needs no extra font requests. The passage and any characters outside the subsets use the full Fontsource family.
+
+## Reading history
+
+The reader saves completed dates in the browser. Revealed sentences stay in the current browser session and are tracked per revision. To sync completed dates, open settings and create a recovery key or connect with an existing key. Copy the key to another device and connect there to merge both histories. Treat the recovery key like a password. It gives access to that history, and the service stores its SHA-256 hash in place of the key.
+
+To run the progress API alongside the production frontend build locally, use Wrangler with its local D1 database.
+
+```sh
+pnpm build
+pnpm db:migrate:local
+pnpm dev:worker
+```
+
+## Deployment
+
+Use the `japanese-immersion-web` Worker configured in `wrangler.jsonc`. Create a separate `japanese-immersion-progress` D1 database and set its ID in `wrangler.jsonc` in place of the local test ID. From `web/`, apply the migration with `pnpm exec wrangler d1 migrations apply PROGRESS --remote`, then deploy with `pnpm deploy`. The Worker serves the Vite build with SPA routing and handles `/api/progress`. The publishing Worker owns the edition feed and its asset uploads independently.

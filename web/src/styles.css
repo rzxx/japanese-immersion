@@ -1,0 +1,57 @@
+@import "tailwindcss" source(".");
+
+@font-face {
+  font-family: Inter;
+  src: url("./fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Inter, "Noto Sans JP Variable", system-ui, sans-serif;
+  --font-ui: Inter, "Noto Sans JP UI", "Noto Sans JP Variable", system-ui, sans-serif;
+  --color-paper: #f8f7f2;
+  --color-ink: #232922;
+  --color-muted: #536052;
+  --color-accent: #2e6047;
+  --color-surface: #eff2eb;
+  --color-outline: #d4ddd2;
+  --color-selection: #ddebdd;
+  --color-tonal: #dbe0d7;
+  --color-gold: #f5e7b5;
+  --color-blue: #dbe9f8;
+  --color-purple: #eadfee;
+  --color-rose: #f5dde3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #19201b;
+    --color-ink: #f1f1e8;
+    --color-muted: #b6c3b8;
+    --color-accent: #acd6b8;
+    --color-surface: #242e26;
+    --color-outline: #425447;
+    --color-selection: #344d3b;
+    --color-tonal: #3d4840;
+    --color-gold: #584926;
+    --color-blue: #304862;
+    --color-purple: #4c3a57;
+    --color-rose: #563846;
+  }
+}
+
+@custom-variant mouse {
+  @media (hover: hover) and (pointer: fine) {
+    @slot;
+  }
+}
+
+@layer base {
+  :root { @apply scheme-light-dark bg-paper text-ink; }
+  body { @apply min-h-dvh min-w-[280px] antialiased; }
+  button { @apply cursor-pointer; }
+  button:disabled, button[aria-disabled="true"] { @apply cursor-default opacity-60; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+}

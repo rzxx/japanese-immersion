@@ -6,8 +6,7 @@ A daily Japanese reader with tappable word lookups, grammar clues, and one kanji
 | --- | --- |
 | `android/` | Existing native Compose app and Gradle wrapper. Open this folder in Android Studio. |
 | `infra/` | Cloudflare D1 migrations, queue commands, validation, and edition publisher. |
-| `web/` | Notes for the future browser reader. No web framework or deploy yet. |
-| `content/` | Gitignored working copies of real editions. Create locally when needed. |
+| `web/` | Responsive browser reader and optional cross-device reading history. |
 
 ## Development
 
