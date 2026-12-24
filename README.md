@@ -4,15 +4,19 @@ A daily Japanese reader with tappable word lookups, grammar clues, and one kanji
 
 | Path | What lives there |
 | --- | --- |
-| `android/` | Existing native Compose app and Gradle wrapper. Open this folder in Android Studio. |
+| `android/` | Native Compose app and Gradle wrapper. Open this folder in Android Studio. |
 | `infra/` | Cloudflare D1 migrations, queue commands, validation, and edition publisher. |
 | `web/` | Responsive browser reader and optional cross-device reading history. |
 
 ## Development
 
-- Android: open `android/` with the Android SDK requested in `android/app/build.gradle.kts`. From that directory run `./gradlew :app:assembleDebug :app:lintDebug` (Windows: `gradlew.bat`). The existing application ID and public edition URL are unchanged.
-- Infra: use Node.js 26 and the pnpm version pinned in the root manifest. Run `pnpm install --frozen-lockfile`, then `pnpm check`. The tests use tracked synthetic data and mocked Cloudflare publishing; they do not need secrets or edition downloads.
-- Content: read [the authoring guide](docs/authoring-editions.md). Run `pnpm validate:content` from the root to validate drafts in `content/`. Put only synthetic examples in Git.
+- For Android, use JDK 21 and SDK Platform 37.1. In `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` (Windows users can run `gradlew.bat`).
+- For the web reader and publisher, use Node.js 26 and the pnpm version pinned in the root manifest. Run `pnpm install --frozen-lockfile` and `pnpm check`. Start the reader with `pnpm --dir web dev`. See the [web guide](web/README.md) for browser tests and local sync.
+- For content, read [the authoring guide](docs/authoring-editions.md). Run `pnpm validate:content` from the root to validate drafts in `content/`. Put only synthetic examples in Git.
+
+## Releases
+
+GitHub Actions checks changes with synthetic content and local databases. The [release guide](docs/releases.md) covers the separate web Worker, optional progress sync, and signed Android APKs. Deployment and signing are disabled until configured.
 
 ## Try the queue locally
 
@@ -27,4 +31,4 @@ pnpm dev:public
 
 Open `http://127.0.0.1:8787/archive.json` and follow the edition path. Do not send the fixture to the live queue.
 
-Production is separate: the existing private Cloudflare Worker publishes eligible D1 rows at midnight UTC to the existing public data Worker. The repository move does not require migrating D1, redeploying a Worker, rotating secrets, or rebuilding Android. Use `--remote` only for an explicitly approved real edition. Never put Cloudflare or Android signing credentials in the repo.
+The private Cloudflare publisher sends eligible D1 rows to the public data Worker at midnight UTC. Use `--remote` only for an explicitly approved real edition. Never put Cloudflare or Android signing credentials in the repo.

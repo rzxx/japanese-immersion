@@ -9,7 +9,8 @@
     "test:browser": "pnpm build && playwright test",
     "db:migrate:local": "wrangler d1 migrations apply PROGRESS --local",
     "dev:worker": "wrangler dev --ip 127.0.0.1",
-    "deploy": "pnpm build && wrangler deploy"
+    "config:production": "node scripts/production-config.mjs",
+    "deploy": "pnpm config:production && pnpm build && wrangler deploy --config .env.web.jsonc"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-jp": "5.3.1",

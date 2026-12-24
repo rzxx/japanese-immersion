@@ -1,9 +1,8 @@
 # 日本語にひたる on the web
 
-Run `pnpm install` at the repository root, then run these commands from `web/`.
+Run `pnpm install --frozen-lockfile` at the repository root. Start Vite with `pnpm dev` from `web/`. To check the production build in another terminal, run the following from `web/`.
 
 ```sh
-pnpm dev
 pnpm check
 pnpm exec playwright install chromium
 pnpm test:browser
@@ -31,4 +30,4 @@ pnpm dev:worker
 
 ## Deployment
 
-Use the `japanese-immersion-web` Worker configured in `wrangler.jsonc`. Create a separate `japanese-immersion-progress` D1 database and set its ID in `wrangler.jsonc` in place of the local test ID. From `web/`, apply the migration with `pnpm exec wrangler d1 migrations apply PROGRESS --remote`, then deploy with `pnpm deploy`. The Worker serves the Vite build with SPA routing and handles `/api/progress`. The publishing Worker owns the edition feed and its asset uploads independently.
+The `japanese-immersion-web` Worker serves the Vite build with SPA routing and handles `/api/progress`. The publishing Worker owns the edition feed independently. Follow the [release guide](../docs/releases.md) for D1 setup and deployment. Keep the local placeholder ID in the tracked config.
