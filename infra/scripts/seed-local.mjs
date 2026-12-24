@@ -42,7 +42,15 @@ try {
   );
   const result = spawnSync(
     process.execPath,
-    [wrangler, "d1", "execute", "DB", args.remote ? "--remote" : "--local", "--file", file],
+    [
+      wrangler,
+      "d1",
+      "execute",
+      "DB",
+      ...(args.remote ? ["--remote", "--config", ".env.publisher.jsonc"] : ["--local"]),
+      "--file",
+      file,
+    ],
     { stdio: "inherit" },
   );
   if (result.error) throw result.error;

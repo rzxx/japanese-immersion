@@ -15,7 +15,7 @@ const result = spawnSync(
     "d1",
     "execute",
     "DB",
-    local ? "--local" : "--remote",
+    ...(local ? ["--local"] : ["--remote", "--config", ".env.publisher.jsonc"]),
     "--json",
     "--command",
     `SELECT date, revision, document FROM editions

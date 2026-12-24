@@ -22,6 +22,12 @@ captures/
 # --- Signing / secrets (never commit these) ---
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.jks.base64
+*.keystore.base64
 keystore.properties
 signing.properties
 
@@ -39,6 +45,10 @@ desktop.ini
 
 # Local edition drafts and generated/static assets
 /content/
+**/editions/*.json
+**/????-??-??.json
+*.sqlite*
+*.db
 node_modules/
 .wrangler/
 dist/

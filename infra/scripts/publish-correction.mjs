@@ -68,7 +68,7 @@ if (
   throw new Error("Use pnpm public:correct --date YYYY-MM-DD to publish a queued correction.");
 }
 
-const config = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url));
+const config = fileURLToPath(new URL("../.env.publisher.jsonc", import.meta.url));
 const { account_id: account, d1_databases, vars } = unstable_readConfig({ config });
 const database = d1_databases.find(({ binding }) => binding === "DB")?.database_id;
 const worker = vars.PUBLIC_WORKER;
