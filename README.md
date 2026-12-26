@@ -18,7 +18,7 @@ A daily Japanese reader with tappable word lookups, grammar clues, and one kanji
 
 ## Releases
 
-GitHub Actions checks changes with synthetic content and local databases. The [release guide](docs/releases.md) covers the separate web Worker, optional progress sync, and signed Android APKs. Deployment and signing are disabled until configured.
+GitHub Actions checks pull requests and pushes to `main` using synthetic content and local databases. Cloudflare Workers Builds handles web deployment separately. The [release guide](docs/releases.md) covers the web Worker, optional progress sync, and signed Android APKs.
 
 ## Try the queue locally
 
