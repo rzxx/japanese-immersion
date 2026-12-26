@@ -32,3 +32,7 @@ pnpm dev:public
 Open `http://127.0.0.1:8787/archive.json` and follow the edition path. Do not send the fixture to the live queue.
 
 The private Cloudflare publisher sends eligible D1 rows to the public data Worker at midnight UTC. Use `--remote` only for an explicitly approved real edition. Never put Cloudflare or Android signing credentials in the repo.
+
+## License
+
+The project's original software and documentation are licensed under [MIT](LICENSE). This grant excludes editions delivered by the live feed. Third-party components retain their own licenses, including the [font licenses](web/public/font-licenses.txt).
