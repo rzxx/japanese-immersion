@@ -48,6 +48,15 @@
   }
 }
 
+/* Leave quick lookups alone, then fade from each word's current color until the 500ms hold completes. */
+[data-holding] [data-span-box] {
+  animation: hold-preview 320ms ease-out 180ms forwards;
+}
+
+@keyframes hold-preview {
+  to { background-color: var(--color-selection); }
+}
+
 @layer base {
   :root { @apply scheme-light-dark bg-paper text-ink; }
   body { @apply min-h-dvh min-w-[280px] antialiased; }

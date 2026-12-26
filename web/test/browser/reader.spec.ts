@@ -32,6 +32,23 @@ async function expectWordOnly(word: Locator, neighbor: Locator, input: 'click' |
   await watch.dispose()
 }
 
+async function expectHoldPreview(neighbor: Locator) {
+  // The Playwright clock controls the prompt timer. CSS animations have their own timeline.
+  const preview = await neighbor.evaluate((node) => {
+    const [animation] = node.getAnimations()
+    animation.pause()
+    function colorAt(ms: number) {
+      animation.currentTime = ms
+      return getComputedStyle(node).backgroundColor
+    }
+    return { before: colorAt(179), end: colorAt(500), during: colorAt(250) }
+  })
+  expect(preview.before).toBe('rgba(0, 0, 0, 0)')
+  // At 250ms ease-out has reached a third of the tint in either theme.
+  expect(preview.during).toMatch(/^rgba\(.+, 0\.33\d*\)$/)
+  expect(preview.end).toMatch(/^rgb\(/)
+}
+
 async function expectSpotlight(page: Page, target: Locator) {
   const bounds = await target.boundingBox()
   await expect.poll(() => tutorial(page).locator('[data-tutorial-spotlight]').evaluateAll((spots, box) => (
@@ -93,7 +110,7 @@ test('desktop lookups, authored role colors, sentence confirmation, and completi
   await expect(page).toHaveURL(`/read/${date}/kanji`)
 })
 
-test('a mouse hold selects the sentence only when the translation prompt opens', async ({ page }) => {
+test('a mouse hold previews the sentence before the translation prompt opens', async ({ page }) => {
   await page.goto('/')
   await skipTutorial(page)
   const sentence = page.locator('.sentence')
@@ -102,12 +119,35 @@ test('a mouse hold selects the sentence only when the translation prompt opens',
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
   await page.mouse.down()
+  await expectHoldPreview(sentence.getByRole('button', { name: 'Look up を' }))
   await page.clock.fastForward(499)
   expect(await selected.count()).toBe(0)
   await page.clock.fastForward(1)
   await expect(selected).toHaveCount(4)
   await page.mouse.up()
   await expect(page.getByRole('button', { name: 'Show translation' })).toBeVisible()
+})
+
+test('moving away, scrolling or losing focus cancels the preview and prompt', async ({ page }) => {
+  await page.goto('/')
+  await skipTutorial(page)
+  const sentence = page.locator('.sentence')
+  const water = sentence.getByRole('button', { name: 'Look up 水', exact: true })
+  const particle = sentence.getByRole('button', { name: 'Look up を' })
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  for (const action of ['move', 'scroll', 'blur']) {
+    await water.hover()
+    await page.mouse.down()
+    await page.clock.fastForward(250)
+    await expectHoldPreview(particle)
+    if (action === 'move') await page.mouse.move(1, 1)
+    else await page.evaluate((type) => window.dispatchEvent(new Event(type)), action)
+    await expect(particle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await page.clock.fastForward(300)
+    await expect(page.getByRole('button', { name: 'Show translation' })).toHaveCount(0)
+    await page.mouse.up()
+  }
 })
 
 test('chooses a connection partner and celebrates only after every sentence is checked', async ({ page }) => {
@@ -506,16 +546,36 @@ test('replay keeps the passage in place and teaches connections after an unrelat
 test.describe('touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 720 } })
 
-  async function press(page: Page, points: { x: number; y: number }[], hold?: number) {
+  async function press(page: Page, points: { x: number; y: number }[], hold?: number | (() => Promise<void>)) {
     const client = await page.context().newCDPSession(page)
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [points[0]] })
-    if (hold) await page.waitForTimeout(hold)
+    if (typeof hold === 'number') await page.waitForTimeout(hold)
+    else await hold?.()
     for (const point of points.slice(1)) {
       await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] })
     }
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await client.detach()
   }
+
+  test('releasing a touch during the fade opens just the word', async ({ page }) => {
+    await page.goto('/')
+    await skipTutorial(page)
+    const sentence = page.locator('.sentence')
+    const water = sentence.getByRole('button', { name: 'Look up 水', exact: true })
+    const particle = sentence.getByRole('button', { name: 'Look up を' })
+    const box = await water.boundingBox()
+    if (!box) throw new Error('Sentence word is missing')
+    await page.clock.install({ time: 0 })
+    await page.clock.pauseAt(1000)
+    await press(page, [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }], async () => {
+      await page.clock.fastForward(250)
+      await expectHoldPreview(particle)
+    })
+    await page.clock.fastForward(500)
+    await expect(page.getByRole('dialog').getByText('Water.', { exact: true })).toBeVisible()
+    await expect(particle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  })
 
   test('keeps words tappable over the clue sheet and confirms a hold without taking line width', async ({ page }) => {
     await page.goto(`/read/${date}`)
