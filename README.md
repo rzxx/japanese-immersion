@@ -2,6 +2,8 @@
 
 A daily Japanese reader with tappable word lookups, grammar clues, and one kanji.
 
+[Read today's edition](https://japanese-immersion-web.rzxx.workers.dev/) · [Browse the archive](https://japanese-immersion-web.rzxx.workers.dev/archive)
+
 | Path | What lives there |
 | --- | --- |
 | `android/` | Native Compose app and Gradle wrapper. Open this folder in Android Studio. |
