@@ -6,7 +6,7 @@ if (!id || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) || id.star
   throw new Error('Set PROGRESS_DATABASE_ID to the UUID of the separate progress database.')
 }
 const database = config.d1_databases.find(({ binding }) => binding === 'PROGRESS')
-if (config.name !== 'japanese-immersion-web' || database?.database_name !== 'japanese-immersion-progress') {
+if (config.name !== 'daily-japanese' || database?.database_name !== 'japanese-immersion-progress') {
   throw new Error('Unexpected web Worker or progress database configuration.')
 }
 database.database_id = id

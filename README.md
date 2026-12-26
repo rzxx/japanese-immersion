@@ -2,7 +2,7 @@
 
 A daily Japanese reader with tappable word lookups, grammar clues, and one kanji.
 
-[Read today's edition](https://japanese-immersion-web.rzxx.workers.dev/) · [Browse the archive](https://japanese-immersion-web.rzxx.workers.dev/archive)
+[Read today's edition](https://daily-japanese.rzxx.workers.dev/) · [Browse the archive](https://daily-japanese.rzxx.workers.dev/archive)
 
 | Path | What lives there |
 | --- | --- |
