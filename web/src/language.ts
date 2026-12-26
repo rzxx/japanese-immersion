@@ -9,8 +9,12 @@ export function preferredLanguage(): HelpPreference {
   return 'system'
 }
 
-export function deviceLanguage(): Language {
-  return navigator.languages[0]?.toLowerCase().startsWith('ru') ? 'ru' : 'en'
+export function deviceLanguage({ languages, language }: Pick<Navigator, 'languages' | 'language'> = navigator): Language {
+  for (const tag of [...(languages ?? []), language]) {
+    const base = tag?.split('-', 1)[0].toLowerCase()
+    if (base === 'ru' || base === 'en') return base
+  }
+  return 'en'
 }
 
 export const messages = {

@@ -239,6 +239,24 @@ test('desktop language options are usable on the first frame of a mouse press', 
   await expect(trigger).not.toContainText('端末の言語')
 })
 
+test('automatic help follows browser preferences until a language is saved', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { value: ['ja-JP', 'ru-RU', 'en'], configurable: true })
+  })
+  await page.goto('/')
+  await tutorial(page).getByRole('button', { name: 'Пропустить обучение' }).click()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'languages', { value: ['ja-JP', 'en', 'ru-RU'] })
+    window.dispatchEvent(new Event('languagechange'))
+  })
+  const settings = page.getByRole('button', { name: 'Settings' })
+  await settings.click()
+  await page.getByRole('combobox', { name: 'Help language' }).click()
+  await page.getByRole('option', { name: 'English', exact: true }).click()
+  await page.reload()
+  await expect(settings).toBeVisible()
+})
+
 test('desktop language selection opens beside the trigger and supports the keyboard', async ({ page }) => {
   await page.goto('/')
   await skipTutorial(page)
