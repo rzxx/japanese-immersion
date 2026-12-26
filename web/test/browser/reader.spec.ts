@@ -16,6 +16,22 @@ test.beforeEach(async ({ page }) => {
 const tutorial = (page: Page) => page.locator('[data-reader-tutorial]')
 const skipTutorial = (page: Page) => tutorial(page).getByRole('button', { name: 'Skip tutorial' }).click()
 
+async function expectWordOnly(word: Locator, neighbor: Locator, input: 'click' | 'tap') {
+  // A check after release would miss a highlight that flashed during the press.
+  const watch = await neighbor.evaluateHandle((node) => {
+    let flashed = false
+    const observer = new MutationObserver(() => { flashed = true })
+    observer.observe(node, { attributeFilter: ['data-highlight'] })
+    return () => {
+      observer.disconnect()
+      return flashed
+    }
+  })
+  await word[input]()
+  expect(await watch.evaluate((stop) => stop())).toBe(false)
+  await watch.dispose()
+}
+
 async function expectSpotlight(page: Page, target: Locator) {
   const bounds = await target.boundingBox()
   await expect.poll(() => tutorial(page).locator('[data-tutorial-spotlight]').evaluateAll((spots, box) => (
@@ -38,7 +54,7 @@ test('desktop lookups, authored role colors, sentence confirmation, and completi
   await water.hover()
   const hoverColor = await water.evaluate((node) => getComputedStyle(node).backgroundColor)
   const hoverBox = await water.boundingBox()
-  await water.click()
+  await expectWordOnly(water, particle, 'click')
   await expect(clue.getByText('Water.', { exact: true })).toBeVisible()
   await clue.getByRole('button', { name: 'Connection' }).click()
   await expect(clue.getByText('This particle')).toHaveAttribute('data-highlight', 'gold')
@@ -75,6 +91,23 @@ test('desktop lookups, authored role colors, sentence confirmation, and completi
   await page.getByRole('link', { name: 'Kanji of the day' }).click()
   await expect(page.getByText('Wednesday')).toBeVisible()
   await expect(page).toHaveURL(`/read/${date}/kanji`)
+})
+
+test('a mouse hold selects the sentence only when the translation prompt opens', async ({ page }) => {
+  await page.goto('/')
+  await skipTutorial(page)
+  const sentence = page.locator('.sentence')
+  const selected = sentence.locator('[data-highlight="selected"]')
+  await sentence.getByRole('button', { name: 'Look up 水', exact: true }).hover()
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  await page.mouse.down()
+  await page.clock.fastForward(499)
+  expect(await selected.count()).toBe(0)
+  await page.clock.fastForward(1)
+  await expect(selected).toHaveCount(4)
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: 'Show translation' })).toBeVisible()
 })
 
 test('chooses a connection partner and celebrates only after every sentence is checked', async ({ page }) => {
@@ -493,7 +526,7 @@ test.describe('touch', () => {
     const sheet = page.getByRole('dialog')
     await expect(water).toBeVisible()
     const width = (await sentence.boundingBox())?.width
-    await water.tap()
+    await expectWordOnly(water, particle, 'tap')
     await expect(sheet.getByText('Water.', { exact: true })).toBeVisible()
     await particle.tap()
     await expect(sheet.getByText('Direct object marker.')).toBeVisible()
@@ -509,6 +542,7 @@ test.describe('touch', () => {
     if (!word) throw new Error('Sentence word is missing')
     await press(page, [{ x: word.x + word.width / 2, y: word.y + word.height / 2 }], 620)
     await expect(sheet.getByRole('button', { name: 'Show translation' })).toBeVisible()
+    await expect(sentence.locator('[data-span-box]:not([data-highlight="selected"])')).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Show translation' }).tap()
     await expect(sentence.getByText('I drank water.')).toBeVisible()
     expect((await sentence.boundingBox())?.width).toBe(width)

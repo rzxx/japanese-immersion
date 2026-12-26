@@ -103,7 +103,6 @@ function PassageText({ passage, language, highlights, whole, selected, entries, 
   const text = useRef<HTMLSpanElement>(null)
   const press = useRef<{ id: number; x: number; y: number; timer: number } | null>(null)
   const suppressRelease = useRef<(() => void) | null>(null)
-  const [holding, setHolding] = useState(false)
   const groups = useMemo(() => {
     const result: number[][] = []
     passage.parts.forEach((part, index) => {
@@ -122,18 +121,15 @@ function PassageText({ passage, language, highlights, whole, selected, entries, 
   function stopHold() {
     window.clearTimeout(press.current?.timer)
     press.current = null
-    setHolding(false)
   }
 
   function startHold(event: PointerEvent<HTMLSpanElement>) {
     if (!onHold || !event.isPrimary || event.button !== 0) return
     const timer = window.setTimeout(() => {
       suppressRelease.current = suppressHoldRelease(event.pointerId)
-      setHolding(false)
       onHold()
     }, 500)
     press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, timer }
-    setHolding(true)
   }
 
   function moveHold(event: PointerEvent<HTMLSpanElement>) {
@@ -155,7 +151,7 @@ function PassageText({ passage, language, highlights, whole, selected, entries, 
 
   function renderPart(index: number) {
     const part = passage.parts[index]
-    const highlight = whole || holding ? 'selected' : entries?.has(index) ? 'gold' : highlights?.get(index)
+    const highlight = whole ? 'selected' : entries?.has(index) ? 'gold' : highlights?.get(index)
     const className = `${partBox} ${highlightColors}`
     if (!part.lookup) return <span key={index} className={className} data-span-box="" data-highlight={highlight}>{part.text}</span>
     return <button key={index} data-reader-interactive="" data-span-box="" data-highlight={highlight}
@@ -166,7 +162,7 @@ function PassageText({ passage, language, highlights, whole, selected, entries, 
 
   return (
     <span ref={text} className={`${fullLine ? 'block ' : ''}select-none [touch-action:pan-y_pinch-zoom] [-webkit-touch-callout:none]`}
-      lang="ja" data-passage-text="" data-holding={holding || undefined} data-whole={whole || undefined}
+      lang="ja" data-passage-text="" data-whole={whole || undefined}
       onPointerDown={startHold} onPointerMove={moveHold} onPointerUp={stopHold} onPointerLeave={stopHold}
       onPointerCancel={stopHold} onKeyDown={moveWord}
       onContextMenu={onHold ? (event) => event.preventDefault() : undefined}>
