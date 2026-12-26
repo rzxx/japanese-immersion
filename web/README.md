@@ -30,4 +30,6 @@ pnpm dev:worker
 
 ## Deployment
 
+Cloudflare Workers Builds deploys [the live reader](https://japanese-immersion-web.rzxx.workers.dev/) from `main` when files under `web/` or the root workspace manifests and lockfile change. Check the GitHub Actions results before merging. Pull requests use local D1 in CI, with production preview builds disabled.
+
 The `japanese-immersion-web` Worker serves the Vite build with SPA routing and handles `/api/progress`. The publishing Worker owns the edition feed independently. Follow the [release guide](../docs/releases.md) for D1 setup and deployment. Keep the local placeholder ID in the tracked config.
