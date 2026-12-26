@@ -101,8 +101,9 @@ function suppressHoldRelease(pointerId: number) {
 
 function PassageText({ passage, language, highlights, whole, selected, entries, fullLine, onWord, onHold }: PassageTextProps) {
   const text = useRef<HTMLSpanElement>(null)
-  const press = useRef<{ id: number; x: number; y: number; timer: number } | null>(null)
+  const press = useRef<{ id: number; x: number; y: number; cancel: () => void } | null>(null)
   const suppressRelease = useRef<(() => void) | null>(null)
+  const [holding, setHolding] = useState(false)
   const groups = useMemo(() => {
     const result: number[][] = []
     passage.parts.forEach((part, index) => {
@@ -114,22 +115,36 @@ function PassageText({ passage, language, highlights, whole, selected, entries, 
   }, [passage])
 
   useEffect(() => () => {
-    window.clearTimeout(press.current?.timer)
+    press.current?.cancel()
     suppressRelease.current?.()
   }, [])
 
   function stopHold() {
-    window.clearTimeout(press.current?.timer)
+    press.current?.cancel()
     press.current = null
+    setHolding(false)
   }
 
   function startHold(event: PointerEvent<HTMLSpanElement>) {
     if (!onHold || !event.isPrimary || event.button !== 0) return
+    const controller = new AbortController()
+    const options = { capture: true, signal: controller.signal }
+    window.addEventListener('blur', stopHold, { signal: controller.signal })
+    window.addEventListener('scroll', stopHold, options)
+    window.addEventListener('pointerdown', stopHold, options)
     const timer = window.setTimeout(() => {
+      stopHold()
       suppressRelease.current = suppressHoldRelease(event.pointerId)
       onHold()
     }, 500)
-    press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, timer }
+    press.current = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      cancel() {
+        window.clearTimeout(timer)
+        controller.abort()
+      },
+    }
+    setHolding(true)
   }
 
   function moveHold(event: PointerEvent<HTMLSpanElement>) {
@@ -162,7 +177,7 @@ function PassageText({ passage, language, highlights, whole, selected, entries, 
 
   return (
     <span ref={text} className={`${fullLine ? 'block ' : ''}select-none [touch-action:pan-y_pinch-zoom] [-webkit-touch-callout:none]`}
-      lang="ja" data-passage-text="" data-whole={whole || undefined}
+      lang="ja" data-passage-text="" data-holding={holding || undefined} data-whole={whole || undefined}
       onPointerDown={startHold} onPointerMove={moveHold} onPointerUp={stopHold} onPointerLeave={stopHold}
       onPointerCancel={stopHold} onKeyDown={moveWord}
       onContextMenu={onHold ? (event) => event.preventDefault() : undefined}>
